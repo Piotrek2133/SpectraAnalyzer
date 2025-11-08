@@ -1,7 +1,8 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-
+import os
+import re
 
 class RFile():
     def __init__(self, file_path):
@@ -13,11 +14,123 @@ class RFile():
         self.series_of_measurements = ""
         self.exposure_time = None
         self.is_log = False
+        self.ext = ""
     
 
     def read_file(self):
-        # self.data_db = 
-        pass
+        """
+        Read spectrum files with extensions .txt, .csv.
+        Tries common separators (whitespace, tab, comma, semicolon).
+        Result stored in self.data_db as columns ['wavelength','intensity'] (floats).
+        Also attempts to parse filename-based metadata into laser_name, current, temperature,
+        series_of_measurements using the leading letter rules (J, S, T, N).
+        for 'J and 'S' give no extenstion for 'N' give '.csv' and for 'T' give '.txt'
+        """
+        self.file_name = os.path.basename(self.file_path)
+        self.ext = os.path.splitext(self.file_path)[1].lower()
+        name = os.path.splitext(self.file_name)[0]
+
+        LASER_NAME_LENGTHS = {
+        'J': 10,  # e.g. J1HC10_B66_
+        'S': 26,  # e.g. SPEC_CURR_J1_HC_A32_UC10__
+        'T': 9,   # e.g. T1_HP1_00_
+        'N': 14   # e.g. N1037_UC02_A58_
+        }
+
+        # Extract the first type letter (J/S/T/N)
+        match_type = re.search(r'([JSTN])', name)
+        if not match_type:
+            return  # unknown type, skip
+        file_type = match_type.group(1)
+
+
+        # Get fixed-length laser name
+        length = LASER_NAME_LENGTHS.get(file_type)
+        if length:
+            self.laser_name = name[:length]
+        else:
+            self.laser_name = ""
+
+        if file_type == 'J':
+            # Format: laser + J... + current + temperature + series
+            curr_match = re.search(r'(\d+\.?\d*)mA', name)
+            temp_match = re.search(r'(\d+\.?\d*)C', name)
+            series_match = re.search(r'_(\d+)$', name)
+        elif file_type == 'S':
+            # Format: laser + S... + temperature + current
+            print(self.file_name)
+            name_clean = self.file_name.rstrip('_')
+            parts = name_clean.split('_')
+            print(parts)
+            current_str = parts[-1]
+            self.current = float(current_str)
+            temp_match = re.search(r'(\d+\.?\d*)C', name)
+            series_match = None
+            curr_match = None
+        elif file_type == 'T':
+            # Format: laser + T... + temp + current + series
+            temp_match = re.search(r'(\d+\.?\d*)C', name)
+            curr_match = re.search(r'(\d+\.?\d*)mA', name)
+            series_match = re.search(r'_(\w+)$', name)
+
+        elif file_type == 'N':
+            # N: temperature, current (no series)
+            temp_match = re.search(r'(\d+\.?\d*)C', name)
+            curr_match = re.search(r'(\d+\.?\d*)mA', name)
+            series_match = None
+
+        if curr_match:
+            self.current = float(curr_match.group(1))
+        if temp_match:
+            self.temperature = float(temp_match.group(1))
+        if series_match:
+            self.series_of_measurements = series_match.group(1)
+
+
+        # try reading with pandas using several common separators
+        df = None
+        read_attempts = []
+
+        # Determine how many rows to skip
+        if self.file_name[0] == 'N':
+            skip_rows = 1
+        elif self.file_name[0] in ['J', 'S']:
+            skip_rows = 35  # Python is 0-indexed, so row 36 → index 35
+        else:
+            skip_rows = 0
+
+        print(f"Skipping {skip_rows} rows")
+
+        # Try reading CSV/TXT with common separators
+        separators = [{'sep': r'\s+'}, {'sep': '\t'}, {'sep': ','}, {'sep': ';'}]
+        df = None
+        read_attempts = []
+
+        for kw in separators:
+            try:
+                df = pd.read_csv(self.file_path, comment='#', skiprows=skip_rows, **kw, engine='python')
+                if df.shape[1] >= 2:  # found numeric data
+                    break
+            except Exception as e:
+                read_attempts.append(f"{kw}: {e}")
+                df = None
+
+        if df is None:
+            raise ValueError("Could not parse file. Attempts: " + " | ".join(read_attempts))
+
+
+        # Normalize column names (optional, for consistency)
+        df.columns = ['wavelength', 'intensity']
+
+        # Convert to numeric just in case
+        df['wavelength'] = pd.to_numeric(df['wavelength'], errors='coerce')
+        df['intensity'] = pd.to_numeric(df['intensity'], errors='coerce')
+
+        # Drop any invalid rows
+        df = df.dropna().reset_index(drop=True)
+
+        # Store processed data
+        self.data_db = df
 
 
     def plot_data(self):
@@ -34,3 +147,19 @@ class RFile():
 
     def log_scale(self):
         pass
+
+    def __repr__(self):
+        return (f"RFile(laser_name={self.laser_name}, "
+                f"current={self.current}, temperature={self.temperature}, "
+                f"series={self.series_of_measurements}, ext={self.ext})")
+    
+
+
+
+# example_run.py
+file_path = r"file_path"
+
+rf = RFile(file_path)
+rf.read_file()          # read and parse file + filename metadata
+print(rf)               # show parsed metadata
+rf.plot_data()          # display the plot
