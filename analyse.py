@@ -168,7 +168,7 @@ file_path = r"file_path"
 # C:\Users\Piotr\Desktop\Studia\PDP\Data\BEC\BEC\SPEC_CURR_J1_HC_A32_UC10__20.0C_0.16
 # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0
 # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0.2
-file_path = r"Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0"
+file_path = r"Data\big apertures\T1_HP1_00_20C_2.0mA_final.txt"
 
 rf = RFile(file_path)
 rf.read_file()          # read and parse file + filename metadata
