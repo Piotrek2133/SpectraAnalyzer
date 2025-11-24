@@ -175,11 +175,11 @@ file_path = r"file_path"
 # C:\Users\Piotr\Desktop\Studia\PDP\Data\BEC\BEC\SPEC_CURR_J1_HC_A32_UC10__20.0C_0.16
 # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0
 # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0.2
-file_path = r"Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0"
+#file_path = r"Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0"
 
 
-rf = RFile(file_path)
-rf.read_file()          # read and parse file + filename metadata
+#rf = RFile(file_path)
+#rf.read_file()          # read and parse file + filename metadata
 #rf.log_scale()         # Enable logarithmic scale for plotting
-print(rf)               # show parsed metadata
-rf.plot_data()          # display the plot
+#print(rf)               # show parsed metadata
+#rf.plot_data()          # display the plot
