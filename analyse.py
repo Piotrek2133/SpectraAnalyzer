@@ -143,7 +143,7 @@ class RFile():
         unit = "log Db" if self.is_log else "Db"
 
         self.data_db.plot(x='wavelength', y='intensity', kind='scatter')
-        plt.title('Plot')
+        plt.title(f'Selected file: {self.file_name}')
         plt.xlabel('Wavelength [nm]')
         plt.ylabel(f'Indtensity [{unit}]')
         plt.grid(True)
