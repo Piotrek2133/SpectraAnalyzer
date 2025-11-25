@@ -11,13 +11,12 @@ def choose_file():
             print("Selected file:", file_path, " \nPresented in logarythmic scale")
             file = RFile(file_path)
             file.read_file()
-            file.log_scale()
-            file.plot_data()
+            file.plot_logarithmic()
         else:
             print("Selected file:", file_path)
             file = RFile(file_path)
             file.read_file()
-            file.plot_data()
+            file.plot_linear()
 
     
 

@@ -134,10 +134,23 @@ class RFile():
         # Drop any invalid rows
         df = df.dropna().reset_index(drop=True)
 
+        raw = df['intensity']
+
+        if self.is_log:
+            df['intensity_logarithmic'] = raw
+            df['intensity_linear'] = 10 ** raw
+
+        else:
+            df['intensity_linear'] = raw
+            df['intensity_logarithmic'] = np.log10(np.where(raw > 0, raw, np.nan))
+
         # Store processed data
         self.data_db = df
 
+        print(f"\nData from file: {self.file_name}")
+        print(self.data_db.head(10))
 
+    """
     def plot_data(self):
         # eventually add curve fitting
         unit = "log Db" if self.is_log else "Db"
@@ -159,6 +172,39 @@ class RFile():
     def log_scale(self):
         # Enable logarithmic scale for plotting
         self.is_log = True
+
+    """
+
+    def plot_linear(self):
+        unit = "Db"
+
+        self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter')
+        plt.title(f'Selected file: {self.file_name}')
+        plt.xlabel('Wavelength [nm]')
+        plt.ylabel(f'Indtensity [{unit}]')
+        plt.grid(True)
+
+        plt.show()
+
+    def plot_logarithmic(self):
+        unit = "log Db"
+
+        if self.is_log:
+            self.data_db.plot(x='wavelength', y='intensity_logarithmic', kind='scatter')
+            plt.title(f'Selected file: {self.file_name}')
+            plt.xlabel('Wavelength [nm]')
+            plt.ylabel(f'Indtensity [{unit}]')
+            plt.grid(True)
+
+        else:
+            self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter')
+            plt.title(f'Selected file: {self.file_name}')
+            plt.xlabel('Wavelength [nm]')
+            plt.ylabel(f'Indtensity [{unit}]')
+            plt.yscale('symlog', linthresh=1e-2)
+            plt.grid(True)
+
+        plt.show()
 
     def __repr__(self):
         return (f"RFile(laser_name={self.laser_name}, "
