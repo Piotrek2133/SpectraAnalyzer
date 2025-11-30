@@ -3,7 +3,7 @@ from tkinter import filedialog, messagebox
 from analyse import RFile
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 import os
 
 class SpectraAnalyzerGUI(tk.Tk):
@@ -22,7 +22,7 @@ class SpectraAnalyzerGUI(tk.Tk):
             "font_btn": ("Arial", 12)
         }
 
-        self.shared_data = {"rfile": None}
+        self.shared_data = {"rfile": None, "is_log_scale": False}
 
         container = tk.Frame(self, bg=self.style_config["bg_color"]) # holds all pages
         container.pack(side="top", fill="both", expand=True)
@@ -88,13 +88,18 @@ class StartPage(tk.Frame):
         self.exit_btn.place(relx=0.25, rely=0.60, anchor='center', x=0, y=10)
         
         # Open analysis
-        btn_analysis = tk.Button(self, text="Open Analysis Tool", command=lambda: controller.show_frame(AnalysisPage), width=20, height=2)
+        btn_analysis = tk.Button(self, text="Open Analysis Tool", command=self.open_analysis, width=20, height=2)
         self.style_button(btn_analysis)
         btn_analysis.place(relx=0.75, rely=0.40, anchor='center', x=0, y=-20)
 
         # Status label
         self.status_lbl = tk.Label(self, text="", bg=style["bg_color"], fg="lightgreen", font=("Arial", 10))
         self.status_lbl.pack(side="bottom", pady=20)
+
+    def open_analysis(self):
+        # ensure the current log-scale state is available to AnalysisPage
+        self.controller.shared_data["is_log_scale"] = self.is_log_scale
+        self.controller.show_frame(AnalysisPage)
 
     def style_button(self, button):
         button.configure(bg="white", fg="black", font=self.controller.style_config["font_btn"])
@@ -145,14 +150,42 @@ class AnalysisPage(tk.Frame):
         self.fig = Figure(figsize=(5, 4), dpi=100)
         self.ax = self.fig.add_subplot(111)
 
-        self.canvas = FigureCanvasTkAgg(self.fig, master=self)
+        content_frame = tk.Frame(self, bg=style["bg_color"])
+        content_frame.pack(fill="both", expand = True, padx=10, pady=10)
+
+        ctrl_frame = tk.Frame(content_frame, width=80, bg=style["bg_color"])
+        ctrl_frame.pack(side="left", fill="y", padx=(0,10))
+        ctrl_frame.pack_propagate(False)
+
+        tk.Button(ctrl_frame, text="Button 1", command=self.dummy_f, width=16).pack(pady=(20,5))
+        tk.Button(ctrl_frame, text="Button 2", command=self.dummy_f, width = 16).pack(pady=5)
+
+        plot_frame = tk.Frame(content_frame, bg = style["bg_color"])
+        plot_frame.pack(side="right", fill="both", expand=True)
+
+        self.canvas = FigureCanvasTkAgg(self.fig, master=plot_frame)
         self.canvas.draw()
         self.canvas.get_tk_widget().pack(side="top", fill="both", expand=True, padx=10, pady=10)
+
+        # Add the standard matplotlib navigation toolbar for interactivity
+        self.toolbar = NavigationToolbar2Tk(self.canvas, plot_frame)
+        self.toolbar.update()
+        # place toolbar below the canvas
+        self.canvas.get_tk_widget().pack_configure(padx=10, pady=(0,10))
+        self.toolbar.pack(side="top", fill="x")
+
+        # connect interactive events on the embedded canvas
+        self.canvas.mpl_connect('scroll_event', self._on_scroll)
+        
 
     def update_plot_view(self):
         rfile = self.controller.shared_data["rfile"]
         if rfile:
-            self.show_linear()
+            is_log = self.controller.shared_data.get("is_log_scale", False)
+            if is_log:
+                self.show_log()
+            else:
+                self.show_linear()
         else:
             self.ax.clear()
             self.ax.text(0.5, 0.5, "No File Loaded", ha='center', va='center')
@@ -160,15 +193,57 @@ class AnalysisPage(tk.Frame):
 
     def show_linear(self):
         rfile = self.controller.shared_data["rfile"]
+        self.controller.shared_data["is_log_scale"] = False
         if rfile:
             rfile.plot_linear(ax=self.ax)
             self.canvas.draw()
 
     def show_log(self):
         rfile = self.controller.shared_data["rfile"]
+        self.controller.shared_data["is_log_scale"] = True
         if rfile:
             rfile.plot_logarithmic(ax=self.ax)
             self.canvas.draw()
+
+    def dummy_f(self):
+        pass
+
+    def _on_scroll(self, event):
+        """Zoom in/out around the mouse pointer for the embedded axes."""
+        ax = event.inaxes
+        if ax is None or ax is not self.ax:
+            return
+
+        # base scale -- zoom in/out step
+        base_scale = 1.1
+        # determine direction
+        if event.button == 'up' or event.step > 0:
+            # zoom in
+            scale_factor = 1 / base_scale
+        else:
+            # zoom out
+            scale_factor = base_scale
+
+        xdata = event.xdata
+        ydata = event.ydata
+        xleft, xright = ax.get_xlim()
+        ybottom, ytop = ax.get_ylim()
+
+        new_width = (xright - xleft) * scale_factor
+        new_height = (ytop - ybottom) * scale_factor
+
+        relx = (xdata - xleft) / (xright - xleft)
+        rely = (ydata - ybottom) / (ytop - ybottom)
+
+        new_xleft = xdata - new_width * relx
+        new_xright = xdata + new_width * (1 - relx)
+        new_ybottom = ydata - new_height * rely
+        new_ytop = ydata + new_height * (1 - rely)
+
+        ax.set_xlim(new_xleft, new_xright)
+        ax.set_ylim(new_ybottom, new_ytop)
+        self.canvas.draw_idle()
+
             
 if __name__ == "__main__":
     app = SpectraAnalyzerGUI()

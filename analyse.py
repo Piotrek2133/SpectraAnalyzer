@@ -176,26 +176,28 @@ class RFile():
     """
 
     def plot_linear(self, ax=None):
+        self.is_log = False
         unit = "Db"
         if ax == None:
-            self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter')
+            fig, ax_plot = plt.subplots()
             show_window = True
         else:
-            ax.clear()
-            self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter', ax=ax, s=15, color='C0')
+            ax_plot = ax
+            ax_plot.clear()
             show_window = False
-       
-        plt.title(f'Selected file: {self.file_name}')
-        plt.xlabel('Wavelength [nm]')
-        plt.ylabel(f'Indtensity [{unit}]')
-        plt.grid(True)
+        
+        self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter', ax = ax_plot, s=15, color='C0')
+        ax_plot.set_title(f'Selected file: {self.file_name}')
+        ax_plot.set_xlabel('Wavelength [nm]')
+        ax_plot.set_ylabel(f'Indtensity [{unit}]')
+        ax_plot.grid(True)
         if show_window:
             plt.show()
 
 
     def plot_logarithmic(self, ax=None):
         unit = "log Db"
-
+        self.is_log = True
         if ax == None:
             fig, ax_plot = plt.subplots()
             show_window = True
@@ -204,16 +206,10 @@ class RFile():
             ax_plot.clear()
             show_window = False
 
-        if self.is_log:
-            self.data_db.plot(x='wavelength', y='intensity_logarithmic', kind='scatter', ax=ax_plot, s=15, color='C0')
-            plt.ylabel(f'Indtensity [{unit}]')
-
-        else:
-            self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter', ax=ax_plot, s=15, color='C0')
-            plt.yscale('symlog', linthresh=1e-2)
-
-        plt.title(f'Selected file: {self.file_name}')
-        plt.xlabel('Wavelength [nm]')
+        self.data_db.plot(x='wavelength', y='intensity_logarithmic', kind='scatter', ax=ax_plot, s=15, color='C0')
+        ax_plot.set_ylabel(f'Indtensity [{unit}]')
+        ax_plot.set_title(f'Selected file: {self.file_name}')
+        ax_plot.set_xlabel('Wavelength [nm]')
         ax_plot.grid(True)
         if show_window:
             plt.show()
