@@ -1,14 +1,17 @@
 import tkinter as tk
-from tkinter import filedialog
+from tkinter import filedialog, messagebox
 from analyse import RFile
+import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+import os
 
 class SpectraAnalyzerGUI(tk.Tk):
     def __init__(self):
         super().__init__()
 
         self.title("Spectra Analyzer")
-        self.geometry("1000x400")
+        self.geometry("1000x700")
         self.configure(bg="#1f1742")
         self.style_config = {
             "bg_color": "#1f1742",
@@ -18,6 +21,8 @@ class SpectraAnalyzerGUI(tk.Tk):
             "font_btn": ("Arial", 12)
         }
 
+        self.shared_data = {"rfile": None}
+
         container = tk.Frame(self, bg=self.style_config["bg_color"]) # holds all pages
         container.pack(side="top", fill="both", expand=True)
         container.grid_rowconfigure(0, weight=1)
@@ -26,11 +31,10 @@ class SpectraAnalyzerGUI(tk.Tk):
         self.frames = {}
 
         # initializing all pages
-        # for F in (StartPage):
-        frame = StartPage(parent=container, controller=self)
-        self.frames[StartPage] = frame
-
-        frame.grid(row=0, column=0, sticky="nsew") # stacking all frames in the same cell. nsew stretches pages to all directions
+        for F in (StartPage, AnalysisPage):
+            frame = F(parent=container, controller=self)
+            self.frames[F] = frame
+            frame.grid(row=0, column=0, sticky="nsew") # stacking all frames in the same cell. nsew stretches pages to all directions
 
         self.show_frame(StartPage)
 
@@ -38,6 +42,8 @@ class SpectraAnalyzerGUI(tk.Tk):
     def show_frame(self, page_class):
         frame = self.frames[page_class]
         frame.tkraise()
+        if page_class == AnalysisPage:
+            frame.update_plot_view()
 
 
 class StartPage(tk.Frame):
@@ -48,6 +54,7 @@ class StartPage(tk.Frame):
         self.is_log_scale = False
         self.configure(bg=style["bg_color"])
 
+        # Start Screen labels
         lbl = tk.Label(self, text="SpectraAnalyzer", bg=style["bg_color"], fg=style["text_color"], font=style["font_main"])
         lbl.pack(pady=8)
         left_lbl = tk.Label(self, text="Graph plotting", bg=style["bg_color"], fg=style["text_color"], font=style["font_main"])
@@ -63,17 +70,25 @@ class StartPage(tk.Frame):
         self.style_button(self.choose_btn)
         self.choose_btn.place(relx=0.25, rely=0.40, anchor='center', x=0, y=-20)
 
-        # Toggle Scale Button
+        # Toggle log button
         self.toggle_btn = tk.Button(self, text="Logarithmic scale OFF", width=20, height=2, 
                                     bg="white", relief="raised", command=self.toggle_scale)
         self.toggle_btn.configure(fg="black", font=style["font_btn"])
         self.toggle_btn.place(relx=0.25, rely=0.50, anchor='center', x=0, y=-5)
 
-        # Exit Button
+        # Exit button
         self.exit_btn = tk.Button(self, text="Exit", command=controller.quit, width=20, height=2)
         self.style_button(self.exit_btn)
         self.exit_btn.place(relx=0.25, rely=0.60, anchor='center', x=0, y=10)
+        
+        # Open analysis
+        btn_analysis = tk.Button(self, text="Open Analysis Tool", command=lambda: controller.show_frame(AnalysisPage), width=20, height=2)
+        self.style_button(btn_analysis)
+        btn_analysis.place(relx=0.75, rely=0.40, anchor='center', x=0, y=-20)
 
+        # Status label
+        self.status_lbl = tk.Label(self, text="", bg=style["bg_color"], fg="lightgreen", font=("Arial", 10))
+        self.status_lbl.pack(side="bottom", pady=20)
 
     def style_button(self, button):
         button.configure(bg="white", fg="black", font=self.controller.style_config["font_btn"])
@@ -90,17 +105,65 @@ class StartPage(tk.Frame):
     def choose_file(self):
         file_path = filedialog.askopenfilename()
         if file_path:
-            file_processor = RFile(file_path)
-            file_processor.read_file()
+            try:
+                file_processor = RFile(file_path)
+                file_processor.read_file()
+                self.controller.shared_data["rfile"] = file_processor
+                
+                self.status_lbl.config(text=f"Loaded: {os.path.basename(file_path)}")
+
+            except Exception as e:
+                messagebox.showerror("Error", f"Failed to load file:\n{e}")
+
+
+class AnalysisPage(tk.Frame):
+    def __init__(self, parent, controller):
+        super().__init__(parent)
+        self.controller = controller
+        style = controller.style_config
+        self.configure(bg=style["bg_color"])
+
+        top_frame = tk.Frame(self, bg=style["bg_color"])
+        top_frame.pack(side="top", fill="x", padx=10, pady=10)
+
+        lbl = tk.Label(top_frame, text="Analysis View", font=style["font_sub"], bg=style["bg_color"], fg="white")
+        lbl.pack(side="left")
+
+        # Buttons
+        btn_frame = tk.Frame(top_frame, bg=style["bg_color"])
+        btn_frame.pack(side="right")
+
+        tk.Button(btn_frame, text="Linear Plot", command=self.show_linear).pack(side="left", padx=5)
+        tk.Button(btn_frame, text="Log Plot", command=self.show_log).pack(side="left", padx=5)
+        tk.Button(btn_frame, text="Back Home", command=lambda: controller.show_frame(StartPage)).pack(side="left", padx=5)
+        self.fig = Figure(figsize=(5, 4), dpi=100)
+        self.ax = self.fig.add_subplot(111)
+
+        self.canvas = FigureCanvasTkAgg(self.fig, master=self)
+        self.canvas.draw()
+        self.canvas.get_tk_widget().pack(side="top", fill="both", expand=True, padx=10, pady=10)
+
+    def update_plot_view(self):
+        rfile = self.controller.shared_data["rfile"]
+        if rfile:
+            self.show_linear()
+        else:
+            self.ax.clear()
+            self.ax.text(0.5, 0.5, "No File Loaded", ha='center', va='center')
+            self.canvas.draw()
+
+    def show_linear(self):
+        rfile = self.controller.shared_data["rfile"]
+        if rfile:
+            rfile.plot_linear(ax=self.ax)
+            self.canvas.draw()
+
+    def show_log(self):
+        rfile = self.controller.shared_data["rfile"]
+        if rfile:
+            rfile.plot_logarithmic(ax=self.ax)
+            self.canvas.draw()
             
-            if self.is_log_scale:
-                print(f"Selected file: {file_path} \nPresented in logarithmic scale")
-                file_processor.plot_logarithmic()
-            else:
-                print(f"Selected file: {file_path}")
-                file_processor.plot_linear()
-
-
 if __name__ == "__main__":
     app = SpectraAnalyzerGUI()
     app.mainloop()

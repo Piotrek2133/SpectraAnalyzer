@@ -175,36 +175,48 @@ class RFile():
 
     """
 
-    def plot_linear(self):
+    def plot_linear(self, ax=None):
         unit = "Db"
-
-        self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter')
+        if ax == None:
+            self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter')
+            show_window = True
+        else:
+            ax.clear()
+            self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter', ax=ax, s=15, color='C0')
+            show_window = False
+       
         plt.title(f'Selected file: {self.file_name}')
         plt.xlabel('Wavelength [nm]')
         plt.ylabel(f'Indtensity [{unit}]')
         plt.grid(True)
+        if show_window:
+            plt.show()
 
-        plt.show()
 
-    def plot_logarithmic(self):
+    def plot_logarithmic(self, ax=None):
         unit = "log Db"
 
+        if ax == None:
+            fig, ax_plot = plt.subplots()
+            show_window = True
+        else:
+            ax_plot = ax
+            ax_plot.clear()
+            show_window = False
+
         if self.is_log:
-            self.data_db.plot(x='wavelength', y='intensity_logarithmic', kind='scatter')
-            plt.title(f'Selected file: {self.file_name}')
-            plt.xlabel('Wavelength [nm]')
+            self.data_db.plot(x='wavelength', y='intensity logarithmic', kind='scatter', ax=ax_plot, s=15, color='C0')
             plt.ylabel(f'Indtensity [{unit}]')
-            plt.grid(True)
 
         else:
-            self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter')
-            plt.title(f'Selected file: {self.file_name}')
-            plt.xlabel('Wavelength [nm]')
-            plt.ylabel(f'Indtensity [{unit}]')
+            self.data_db.plot(x='wavelength', y='intensity linear', kind='scatter', ax=ax_plot, s=15, color='C0')
             plt.yscale('symlog', linthresh=1e-2)
-            plt.grid(True)
 
-        plt.show()
+        plt.title(f'Selected file: {self.file_name}')
+        plt.xlabel('Wavelength [nm]')
+        ax_plot.grid(True)
+        if show_window:
+            plt.show()
 
     def __repr__(self):
         return (f"RFile(laser_name={self.laser_name}, "
