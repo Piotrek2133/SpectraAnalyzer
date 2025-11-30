@@ -9,6 +9,7 @@ import os
 class SpectraAnalyzerGUI(tk.Tk):
     def __init__(self):
         super().__init__()
+        self.protocol("WM_DELETE_WINDOW", self.close_all)
 
         self.title("Spectra Analyzer")
         self.geometry("1000x700")
@@ -45,6 +46,11 @@ class SpectraAnalyzerGUI(tk.Tk):
         if page_class == AnalysisPage:
             frame.update_plot_view()
 
+    def close_all(self):
+        plt.close('all')
+        self.quit()
+        self.destroy()
+
 
 class StartPage(tk.Frame):
     def __init__(self, parent, controller):
@@ -77,7 +83,7 @@ class StartPage(tk.Frame):
         self.toggle_btn.place(relx=0.25, rely=0.50, anchor='center', x=0, y=-5)
 
         # Exit button
-        self.exit_btn = tk.Button(self, text="Exit", command=controller.quit, width=20, height=2)
+        self.exit_btn = tk.Button(self, text="Exit", command=controller.close_all, width=20, height=2)
         self.style_button(self.exit_btn)
         self.exit_btn.place(relx=0.25, rely=0.60, anchor='center', x=0, y=10)
         

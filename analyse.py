@@ -205,11 +205,11 @@ class RFile():
             show_window = False
 
         if self.is_log:
-            self.data_db.plot(x='wavelength', y='intensity logarithmic', kind='scatter', ax=ax_plot, s=15, color='C0')
+            self.data_db.plot(x='wavelength', y='intensity_logarithmic', kind='scatter', ax=ax_plot, s=15, color='C0')
             plt.ylabel(f'Indtensity [{unit}]')
 
         else:
-            self.data_db.plot(x='wavelength', y='intensity linear', kind='scatter', ax=ax_plot, s=15, color='C0')
+            self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter', ax=ax_plot, s=15, color='C0')
             plt.yscale('symlog', linthresh=1e-2)
 
         plt.title(f'Selected file: {self.file_name}')
