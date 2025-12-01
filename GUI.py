@@ -157,7 +157,7 @@ class AnalysisPage(tk.Frame):
         ctrl_frame.pack(side="left", fill="y", padx=(0,10))
         ctrl_frame.pack_propagate(False)
 
-        tk.Button(ctrl_frame, text="Button 1", command=self.dummy_f, width=16).pack(pady=(20,5))
+        tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width=16).pack(pady=(20,5))
         tk.Button(ctrl_frame, text="Button 2", command=self.dummy_f, width = 16).pack(pady=5)
 
         plot_frame = tk.Frame(content_frame, bg = style["bg_color"])
@@ -197,6 +197,12 @@ class AnalysisPage(tk.Frame):
         if rfile:
             rfile.plot_linear(ax=self.ax)
             self.canvas.draw()
+
+    def find_and_plot_maximas(self):
+        rfile = self.controller.shared_data["rfile"]
+        if rfile:
+            rfile.find_maximas()
+        
 
     def show_log(self):
         rfile = self.controller.shared_data["rfile"]

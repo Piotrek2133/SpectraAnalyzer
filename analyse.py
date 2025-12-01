@@ -3,6 +3,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import os
 import re
+from scipy.signal import argrelmax, find_peaks
 
 class RFile():
     def __init__(self, file_path):
@@ -218,6 +219,17 @@ class RFile():
         return (f"RFile(laser_name={self.laser_name}, "
                 f"current={self.current}, temperature={self.temperature}, "
                 f"series={self.series_of_measurements}, ext={self.ext})")
+    
+    def find_maximas(self):
+        no_of_points = len(self.data_db['intensity'].values)
+        peaks = argrelmax(self.data_db['intensity'].values, order=int(no_of_points/50))
+        #peaks = argrelmax(self.data_db['intensity'].values, order=750)
+        print("no of peaks", len(peaks[0]))
+
+        print("length of data", len(self.data_db['intensity'].values))
+
+        print("corresponding values", self.data_db['intensity'].values[peaks])
+        print("corresponding wavelengths", self.data_db['wavelength'].values[peaks])
     
 
 
