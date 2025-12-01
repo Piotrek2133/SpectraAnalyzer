@@ -202,6 +202,12 @@ class AnalysisPage(tk.Frame):
         rfile = self.controller.shared_data["rfile"]
         if rfile:
             rfile.find_maximas()
+
+            self.ax.scatter(rfile.peak_wavelengths, rfile.peak_values_log if self.controller.shared_data["is_log_scale"] else rfile.peak_values_linear,
+                            color='red', marker='x', s=100, label='Maximas')
+            self.ax.legend()
+            
+            self.canvas.draw()
         
 
     def show_log(self):

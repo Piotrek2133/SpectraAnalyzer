@@ -221,15 +221,24 @@ class RFile():
                 f"series={self.series_of_measurements}, ext={self.ext})")
     
     def find_maximas(self):
-        no_of_points = len(self.data_db['intensity'].values)
-        peaks = argrelmax(self.data_db['intensity'].values, order=int(no_of_points/50))
+        values = self.data_db['intensity'].values
+        no_of_points = len(values)
+        peaks = argrelmax(values, order=int(no_of_points/50))
         #peaks = argrelmax(self.data_db['intensity'].values, order=750)
+        self.peaks_indices = peaks[0]
+        self.peak_wavelengths = self.data_db['wavelength'].values[peaks]
+        self.peak_value = self.data_db['intensity'].values[peaks]
+        self.peak_values_linear = self.data_db['intensity_linear'].iloc[self.peaks_indices].values
+        self.peak_values_log = self.data_db['intensity_logarithmic'].iloc[self.peaks_indices].values
+
         print("no of peaks", len(peaks[0]))
 
-        print("length of data", len(self.data_db['intensity'].values))
+        print("length of data", len(values))
 
-        print("corresponding values", self.data_db['intensity'].values[peaks])
-        print("corresponding wavelengths", self.data_db['wavelength'].values[peaks])
+        print("corresponding values", self.peak_value)
+        print("corresponding wavelengths", self.peak_wavelengths)
+
+        
     
 
 
