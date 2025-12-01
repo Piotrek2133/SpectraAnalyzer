@@ -223,20 +223,19 @@ class RFile():
     def find_maximas(self):
         values = self.data_db['intensity'].values
         no_of_points = len(values)
-        peaks = argrelmax(values, order=int(no_of_points/50))
-        #peaks = argrelmax(self.data_db['intensity'].values, order=750)
+        peaks = argrelmax(values, order=int(no_of_points/50))  # Distance between peaks set to 2% of total no of points
+        #peaks = argrelmax(self.data_db['intensity'].values, order=750) #fixed peak distance for all files
         self.peaks_indices = peaks[0]
         self.peak_wavelengths = self.data_db['wavelength'].values[peaks]
         self.peak_value = self.data_db['intensity'].values[peaks]
         self.peak_values_linear = self.data_db['intensity_linear'].iloc[self.peaks_indices].values
         self.peak_values_log = self.data_db['intensity_logarithmic'].iloc[self.peaks_indices].values
 
-        print("no of peaks", len(peaks[0]))
-
-        print("length of data", len(values))
-
-        print("corresponding values", self.peak_value)
-        print("corresponding wavelengths", self.peak_wavelengths)
+        # Debug prints
+        #print("no of peaks", len(peaks[0]))
+        #print("length of data", len(values))
+        #print("corresponding values", self.peak_value)
+        #print("corresponding wavelengths", self.peak_wavelengths)
 
         
     

@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 import os
+import pandas as pd
 
 class SpectraAnalyzerGUI(tk.Tk):
     def __init__(self):
@@ -158,7 +159,7 @@ class AnalysisPage(tk.Frame):
         ctrl_frame.pack_propagate(False)
 
         tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width=16).pack(pady=(20,5))
-        tk.Button(ctrl_frame, text="Button 2", command=self.dummy_f, width = 16).pack(pady=5)
+        tk.Button(ctrl_frame, text="Export Maximas", command=self.export_peaks, width = 16).pack(pady=5)
 
         plot_frame = tk.Frame(content_frame, bg = style["bg_color"])
         plot_frame.pack(side="right", fill="both", expand=True)
@@ -208,7 +209,28 @@ class AnalysisPage(tk.Frame):
             self.ax.legend()
             
             self.canvas.draw()
-        
+
+    def export_peaks(self):
+        rfile = self.controller.shared_data["rfile"]
+        rfile.find_maximas()
+        if rfile and rfile.peak_wavelengths is not None:
+            export_path = filedialog.asksaveasfilename(defaultextension=".csv",
+                                                       filetypes=[("CSV files", "*.csv"), ("All files", "*.*")])
+            if export_path:
+                try:
+                    peak_data = {
+                        'wavelength': rfile.peak_wavelengths,
+                        'intensity_linear': rfile.peak_values_linear,
+                        'intensity_logarithmic': rfile.peak_values_log
+                    }
+                    df_peaks = pd.DataFrame(peak_data)
+                    df_peaks.to_csv(export_path, index=False)
+                    messagebox.showinfo("Success", f"Peaks exported to {export_path}")
+                except Exception as e:
+                    messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
+        else:
+            messagebox.showwarning("No Peaks", "No peaks found to export. Please find maximas first.")
+
 
     def show_log(self):
         rfile = self.controller.shared_data["rfile"]
