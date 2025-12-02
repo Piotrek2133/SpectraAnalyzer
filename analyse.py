@@ -139,11 +139,19 @@ class RFile():
 
         if self.is_log:
             df['intensity_logarithmic'] = raw
-            df['intensity_linear'] = 10 ** raw
+            df['intensity_linear'] = 10 ** (raw)
 
         else:
-            df['intensity_linear'] = raw
-            df['intensity_logarithmic'] = np.log10(np.where(raw > 0, raw, np.nan))
+            I = raw.to_numpy()
+
+            eps = 1e-12
+            if I.min() <= 0:
+                I_pos = I - I.min() + eps
+            else:
+                I_pos = I
+
+            df['intensity_linear'] = I
+            df['intensity_logarithmic'] = np.log10(I_pos)
 
         # Store processed data
         self.data_db = df
