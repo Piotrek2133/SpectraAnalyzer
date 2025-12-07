@@ -228,19 +228,30 @@ class RFile():
                 f"current={self.current}, temperature={self.temperature}, "
                 f"series={self.series_of_measurements}, ext={self.ext})")
     
-    def find_maximas(self):
+    def find_maximas(self, wmin=None, wmax=None):
         values = self.data_db['intensity'].values
+        if wmin is not None and wmax is not None:
+            mask = (self.data_db['wavelength'] >= wmin) & (self.data_db['wavelength'] <= wmax) #filter data within selected range
+            values = values[mask]
+
         no_of_points = len(values)
         peaks = argrelmax(values, order=int(no_of_points/50))  # Distance between peaks set to 2% of total no of points
         #peaks = argrelmax(self.data_db['intensity'].values, order=750) #fixed peak distance for all files
-        self.peaks_indices = peaks[0]
-        self.peak_wavelengths = self.data_db['wavelength'].values[peaks]
-        self.peak_value = self.data_db['intensity'].values[peaks]
+
+        if wmin:
+            original_indices = self.data_db.index[(self.data_db['wavelength']>=wmin) &
+                                                (self.data_db['wavelength']<=wmax)][peaks] #update indices for plotting
+        else:
+            original_indices = peaks[0]
+            
+        self.peaks_indices = original_indices
+        self.peak_wavelengths = self.data_db['wavelength'].values[original_indices]
+        self.peak_value = self.data_db['intensity'].values[original_indices]
         self.peak_values_linear = self.data_db['intensity_linear'].iloc[self.peaks_indices].values
         self.peak_values_log = self.data_db['intensity_logarithmic'].iloc[self.peaks_indices].values
 
         # Debug prints
-        #print("no of peaks", len(peaks[0]))
+        #print("no of peaks", len(original_indices))
         #print("length of data", len(values))
         #print("corresponding values", self.peak_value)
         #print("corresponding wavelengths", self.peak_wavelengths)

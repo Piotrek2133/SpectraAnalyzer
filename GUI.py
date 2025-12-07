@@ -202,10 +202,17 @@ class AnalysisPage(tk.Frame):
     def find_and_plot_maximas(self):
         rfile = self.controller.shared_data["rfile"]
         if rfile:
-            rfile.find_maximas()
+            if hasattr(self, "peak_scatter"):
+                self.peak_scatter.remove()  # remove previous peak markers
+            self.canvas
+            self.ax.set_title("Click two points to select peak search range")
+            self.canvas.draw()
+            pts = self.ax.figure.ginput(2, timeout=-1)  # user selects 2 points
+            wmin, wmax = sorted([pts[0][0], pts[1][0]])
+            rfile.find_maximas(wmin=wmin, wmax=wmax)
 
-            self.ax.scatter(rfile.peak_wavelengths, rfile.peak_values_log if self.controller.shared_data["is_log_scale"] else rfile.peak_values_linear,
-                            color='red', marker='x', s=100, label='Maximas')
+            self.peak_scatter = self.ax.scatter(rfile.peak_wavelengths, rfile.peak_values_log if self.controller.shared_data["is_log_scale"] else rfile.peak_values_linear,
+                            color='red', marker='x', s=100, label='Maximas') # mark peaks
             self.ax.legend()
             
             self.canvas.draw()
