@@ -184,19 +184,32 @@ class RFile():
 
     """
 
-    def plot_linear(self, ax=None):
+    def plot_linear(self, ax=None, color=None, label=None, clear=True):
         self.is_log = False
         unit = "Db"
-        if ax == None:
+        if ax is None:
             fig, ax_plot = plt.subplots()
             show_window = True
         else:
             ax_plot = ax
-            ax_plot.clear()
+            if clear:
+                ax_plot.clear()
             show_window = False
-        
-        self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter', ax = ax_plot, s=15, color='C0')
-        ax_plot.set_title(f'Selected file: {self.file_name}')
+
+        plot_kwargs = {'x': 'wavelength', 'y': 'intensity_linear', 'kind': 'scatter', 'ax': ax_plot, 's': 15}
+        if color is not None:
+            plot_kwargs['color'] = color
+        if label is not None:
+            plot_kwargs['label'] = label
+
+        self.data_db.plot(**plot_kwargs)
+
+        # Only set title/labels if not overlaying many plots without clear
+        if clear:
+            ax_plot.set_title(f'Selected file: {self.file_name}')
+        if label is not None:
+            ax_plot.legend()
+
         ax_plot.set_xlabel('Wavelength [nm]')
         ax_plot.set_ylabel(f'Indtensity [{unit}]')
         ax_plot.grid(True)
@@ -204,20 +217,32 @@ class RFile():
             plt.show()
 
 
-    def plot_logarithmic(self, ax=None):
+    def plot_logarithmic(self, ax=None, color=None, label=None, clear=True):
         unit = "log Db"
         self.is_log = True
-        if ax == None:
+        if ax is None:
             fig, ax_plot = plt.subplots()
             show_window = True
         else:
             ax_plot = ax
-            ax_plot.clear()
+            if clear:
+                ax_plot.clear()
             show_window = False
 
-        self.data_db.plot(x='wavelength', y='intensity_logarithmic', kind='scatter', ax=ax_plot, s=15, color='C0')
+        plot_kwargs = {'x': 'wavelength', 'y': 'intensity_logarithmic', 'kind': 'scatter', 'ax': ax_plot, 's': 15}
+        if color is not None:
+            plot_kwargs['color'] = color
+        if label is not None:
+            plot_kwargs['label'] = label
+
+        self.data_db.plot(**plot_kwargs)
+
+        if clear:
+            ax_plot.set_title(f'Selected file: {self.file_name}')
+        if label is not None:
+            ax_plot.legend()
+
         ax_plot.set_ylabel(f'Indtensity [{unit}]')
-        ax_plot.set_title(f'Selected file: {self.file_name}')
         ax_plot.set_xlabel('Wavelength [nm]')
         ax_plot.grid(True)
         if show_window:

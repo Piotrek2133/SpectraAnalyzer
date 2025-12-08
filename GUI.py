@@ -115,17 +115,29 @@ class StartPage(tk.Frame):
             self.toggle_btn.config(text="Logarithmic scale OFF", bg="white", relief="raised")
 
     def choose_file(self):
-        file_path = filedialog.askopenfilename()
-        if file_path:
-            try:
-                file_processor = RFile(file_path)
-                file_processor.read_file()
-                self.controller.shared_data["rfile"] = file_processor
-                
-                self.status_lbl.config(text=f"Loaded: {os.path.basename(file_path)}")
+        paths = filedialog.askopenfilenames(title="Select file(s)")
+        if paths:
+            processors = []
+            errors = []
+            for p in paths:
+                try:
+                    rf = RFile(p)
+                    rf.read_file()
+                    processors.append(rf)
+                except Exception as e:
+                    errors.append((p, str(e)))
 
-            except Exception as e:
-                messagebox.showerror("Error", f"Failed to load file:\n{e}")
+            if len(processors) == 1:
+                self.controller.shared_data["rfile"] = processors[0]
+                self.status_lbl.config(text=f"Loaded: {os.path.basename(processors[0].file_path)}")
+            else:
+                self.controller.shared_data["rfile"] = processors
+                names = [os.path.basename(r.file_path) for r in processors]
+                self.status_lbl.config(text=f"Loaded {len(processors)} files: {', '.join(names[:3])}{'...' if len(names)>3 else ''}")
+
+            if errors:
+                msg = "Some files failed to load:\n" + "\n".join([f"{os.path.basename(p)}: {err}" for p, err in errors])
+                messagebox.showwarning("Partial load", msg)
 
 
 class AnalysisPage(tk.Frame):
@@ -192,12 +204,38 @@ class AnalysisPage(tk.Frame):
             self.ax.text(0.5, 0.5, "No File Loaded", ha='center', va='center')
             self.canvas.draw()
 
+
     def show_linear(self):
         rfile = self.controller.shared_data["rfile"]
         self.controller.shared_data["is_log_scale"] = False
+        self.ax.clear()
         if rfile:
-            rfile.plot_linear(ax=self.ax)
-            self.canvas.draw()
+            if isinstance(rfile, (list, tuple)):
+                for i, rf in enumerate(rfile):
+                    color = f"C{(i)%10}"
+                    rf.plot_linear(ax=self.ax, clear=False, color=color, label=rf.file_name)
+                self.ax.set_title("Multiple files")
+                self.ax.legend()
+            else:
+                rfile.plot_linear(ax=self.ax)
+        self.canvas.draw()
+
+
+    def show_log(self):
+        rfile = self.controller.shared_data["rfile"]
+        self.controller.shared_data["is_log_scale"] = True
+        self.ax.clear()
+        if rfile:
+            if isinstance(rfile, (list, tuple)):
+                for i, rf in enumerate(rfile):
+                    color = f"C{(i)%10}"
+                    rf.plot_logarithmic(ax=self.ax, clear=False, color=color, label=rf.file_name)
+                self.ax.set_title("Multiple files")
+                self.ax.legend()
+            else:
+                rfile.plot_logarithmic(ax=self.ax)
+        self.canvas.draw()
+
 
     def find_and_plot_maximas(self):
         rfile = self.controller.shared_data["rfile"]
@@ -216,6 +254,7 @@ class AnalysisPage(tk.Frame):
             self.ax.legend()
             
             self.canvas.draw()
+
 
     def export_peaks(self):
         rfile = self.controller.shared_data["rfile"]
@@ -238,13 +277,6 @@ class AnalysisPage(tk.Frame):
         else:
             messagebox.showwarning("No Peaks", "No peaks found to export. Please find maximas first.")
 
-
-    def show_log(self):
-        rfile = self.controller.shared_data["rfile"]
-        self.controller.shared_data["is_log_scale"] = True
-        if rfile:
-            rfile.plot_logarithmic(ax=self.ax)
-            self.canvas.draw()
 
     def dummy_f(self):
         pass
