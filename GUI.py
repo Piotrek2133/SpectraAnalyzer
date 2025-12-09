@@ -241,13 +241,42 @@ class AnalysisPage(tk.Frame):
         rfile = self.controller.shared_data["rfile"]
         if rfile:
             if hasattr(self, "peak_scatter"):
-                self.peak_scatter.remove()  # remove previous peak markers
+                try:
+                    # Prefer the artist's remove() if available
+                    remover = getattr(self.peak_scatter, 'remove', None)
+                    if callable(remover):
+                        remover()
+                    else:
+                        # If it's a list/tuple of artists, remove each
+                        if isinstance(self.peak_scatter, (list, tuple)):
+                            for a in self.peak_scatter:
+                                if hasattr(a, 'remove') and callable(a.remove):
+                                    try:
+                                        a.remove()
+                                    except Exception:
+                                        pass
+                        else:
+                            # Fallback: try removing from axes collections
+                            try:
+                                if self.peak_scatter in self.ax.collections:
+                                    self.ax.collections.remove(self.peak_scatter)
+                            except Exception:
+                                pass
+                except NotImplementedError:
+                    # Some artists might not support removal; ignore safely
+                    pass
             self.canvas
             self.ax.set_title("Click two points to select peak search range")
             self.canvas.draw()
             pts = self.ax.figure.ginput(2, timeout=-1)  # user selects 2 points
             wmin, wmax = sorted([pts[0][0], pts[1][0]])
-            rfile.find_maximas(wmin=wmin, wmax=wmax)
+
+            self.ax.set_title("Click to select peak threshold (y-value)")
+            self.canvas.draw()
+            threshold_pt = self.ax.figure.ginput(1, timeout=-1)
+            threshold = threshold_pt[0][1]
+
+            rfile.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
 
             self.peak_scatter = self.ax.scatter(rfile.peak_wavelengths, rfile.peak_values_log if self.controller.shared_data["is_log_scale"] else rfile.peak_values_linear,
                             color='red', marker='x', s=100, label='Maximas') # mark peaks

@@ -253,21 +253,23 @@ class RFile():
                 f"current={self.current}, temperature={self.temperature}, "
                 f"series={self.series_of_measurements}, ext={self.ext})")
     
-    def find_maximas(self, wmin=None, wmax=None):
+    def find_maximas(self, wmin=None, wmax=None, threshold=None):
         values = self.data_db['intensity'].values
+        indices = np.arange(len(values))
+
         if wmin is not None and wmax is not None:
             mask = (self.data_db['wavelength'] >= wmin) & (self.data_db['wavelength'] <= wmax) #filter data within selected range
             values = values[mask]
+            indices = indices[mask]
 
         no_of_points = len(values)
-        peaks = argrelmax(values, order=int(no_of_points/50))  # Distance between peaks set to 2% of total no of points
+        peaks = argrelmax(values, order=int(no_of_points/50))[0]  # Distance between peaks set to 2% of total no of points
         #peaks = argrelmax(self.data_db['intensity'].values, order=750) #fixed peak distance for all files
+        
+        if threshold is not None:
+            peaks = peaks[values[peaks] >= threshold]  # Apply threshold filtering
 
-        if wmin:
-            original_indices = self.data_db.index[(self.data_db['wavelength']>=wmin) &
-                                                (self.data_db['wavelength']<=wmax)][peaks] #update indices for plotting
-        else:
-            original_indices = peaks[0]
+        original_indices = indices[peaks]
             
         self.peaks_indices = original_indices
         self.peak_wavelengths = self.data_db['wavelength'].values[original_indices]
