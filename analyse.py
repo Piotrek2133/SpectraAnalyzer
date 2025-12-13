@@ -9,6 +9,7 @@ class RFile():
     def __init__(self, file_path):
         self.file_path = file_path
         self.file_name = ""
+        self.plain_file_name = ""
         self.laser_name = ""
         self.current = None
         self.temperature = None
@@ -30,6 +31,11 @@ class RFile():
         self.file_name = os.path.basename(self.file_path)
         self.ext = os.path.splitext(self.file_path)[1].lower()
         name = os.path.splitext(self.file_name)[0]
+        ext_l = [".csv", ".txt"]
+        if self.file_name[-4:] in ext_l:
+            self.plain_file_name = self.file_name[:-4]
+        else:
+            self.plain_file_name = self.file_name
 
         LASER_NAME_LENGTHS = {
         'J': 10,  # e.g. J1HC10_B66_
@@ -60,14 +66,14 @@ class RFile():
             self.is_log = False
         elif file_type == 'S':
             # Format: laser + S... + temperature + current
-            print(self.file_name)
+            # print(self.file_name)
             name_clean = self.file_name.rstrip('_')
             parts = name_clean.split('_')
-            print(parts)
+            # print(parts)
             current_str = parts[-1]
             self.current = float(current_str)
             temp_match = re.search(r'(\d+\.?\d*)C', self.file_name)
-            print(temp_match)
+            # print(temp_match)
             series_match = None
             curr_match = None
             self.is_log = False
@@ -287,19 +293,20 @@ class RFile():
     
 
 
+if __name__ == "__main__":
+    # example_run.py
+    # file_path = r"file_path"
+    # C:\Users\Piotr\Desktop\Studia\PDP\Data\big apertures\big apertures\T1_HP1_00_20C_2.0mA_final.txt
+    file_path = r"C:\Users\Piotr\Desktop\Studia\PDP\Data\LightMachinery\LightMachinery\N1037_UC02_A58_25C_1.5mA.csv"
+    # C:\Users\Piotr\Desktop\Studia\PDP\Data\BEC\BEC\SPEC_CURR_J1_HC_A32_UC10__20.0C_0.16
+    # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0
+    # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0.2
+    #file_path = r"Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0"
 
-# example_run.py
-file_path = r"file_path"
-# C:\Users\Piotr\Desktop\Studia\PDP\Data\big apertures\big apertures\T1_HP1_00_20C_2.0mA_final.txt
-# C:\Users\Piotr\Desktop\Studia\PDP\Data\LightMachinery\LightMachinery\N1037_UC02_A58_25C_1.5mA.csv
-# C:\Users\Piotr\Desktop\Studia\PDP\Data\BEC\BEC\SPEC_CURR_J1_HC_A32_UC10__20.0C_0.16
-# Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0
-# Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0.2
-#file_path = r"Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0"
 
-
-#rf = RFile(file_path)
-#rf.read_file()          # read and parse file + filename metadata
-#rf.log_scale()         # Enable logarithmic scale for plotting
-#print(rf)               # show parsed metadata
-#rf.plot_data()          # display the plot
+    rf = RFile(file_path)
+    rf.read_file()          # read and parse file + filename metadata
+    print(rf.plain_file_name)
+    #rf.log_scale()         # Enable logarithmic scale for plotting
+    #print(rf)               # show parsed metadata
+    #rf.plot_data()          # display the plot

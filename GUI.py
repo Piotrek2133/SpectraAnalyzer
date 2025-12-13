@@ -4,6 +4,7 @@ from analyse import RFile
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+import numpy as np
 import os
 import pandas as pd
 
@@ -206,6 +207,7 @@ class AnalysisPage(tk.Frame):
 
 
     def show_linear(self):
+        self.clear_maximas()
         rfile = self.controller.shared_data["rfile"]
         self.controller.shared_data["is_log_scale"] = False
         self.ax.clear()
@@ -222,6 +224,7 @@ class AnalysisPage(tk.Frame):
 
 
     def show_log(self):
+        self.clear_maximas()
         rfile = self.controller.shared_data["rfile"]
         self.controller.shared_data["is_log_scale"] = True
         self.ax.clear()
@@ -239,32 +242,10 @@ class AnalysisPage(tk.Frame):
 
     def find_and_plot_maximas(self):
         rfile = self.controller.shared_data["rfile"]
+        reds = plt.cm.Reds(np.linspace(0.3, 1, 10))
+
         if rfile:
-            if hasattr(self, "peak_scatter"):
-                try:
-                    # Prefer the artist's remove() if available
-                    remover = getattr(self.peak_scatter, 'remove', None)
-                    if callable(remover):
-                        remover()
-                    else:
-                        # If it's a list/tuple of artists, remove each
-                        if isinstance(self.peak_scatter, (list, tuple)):
-                            for a in self.peak_scatter:
-                                if hasattr(a, 'remove') and callable(a.remove):
-                                    try:
-                                        a.remove()
-                                    except Exception:
-                                        pass
-                        else:
-                            # Fallback: try removing from axes collections
-                            try:
-                                if self.peak_scatter in self.ax.collections:
-                                    self.ax.collections.remove(self.peak_scatter)
-                            except Exception:
-                                pass
-                except NotImplementedError:
-                    # Some artists might not support removal; ignore safely
-                    pass
+            self.clear_maximas()
             self.canvas
             self.ax.set_title("Click two points to select peak search range")
             self.canvas.draw()
@@ -275,40 +256,151 @@ class AnalysisPage(tk.Frame):
             self.canvas.draw()
             threshold_pt = self.ax.figure.ginput(1, timeout=-1)
             threshold = threshold_pt[0][1]
-
-            rfile.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
-
-            self.peak_scatter = self.ax.scatter(rfile.peak_wavelengths, rfile.peak_values_log if self.controller.shared_data["is_log_scale"] else rfile.peak_values_linear,
-                            color='red', marker='x', s=100, label='Maximas') # mark peaks
-            self.ax.legend()
+            
+            if isinstance(rfile,(list,tuple)):
+                self.peak_scatter = []
+                for i, rf in enumerate(rfile):
+                    rf.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
+                    if getattr(rf, "peak_wavelengths", None) is None: 
+                        continue
+                    sc = self.ax.scatter(rf.peak_wavelengths, rf.peak_values_log if self.controller.shared_data["is_log_scale"] else rf.peak_values_linear,
+                                    color=reds[i], marker='x', s=100, label=f"Peaks {rf.file_name}") # mark peaks
+                    self.peak_scatter.append(sc)
+                self.ax.legend()
+            else:
+                rfile.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
+                if len(getattr(rfile, "peak_wavelengths", None)) > 0:
+                    self.peak_scatter = self.ax.scatter(rfile.peak_wavelengths, rfile.peak_values_log if self.controller.shared_data["is_log_scale"] else rfile.peak_values_linear,
+                                    color='red', marker='x', s=100, label='Maximas') # mark peaks
+                self.ax.legend()
             
             self.canvas.draw()
 
 
+    def peak_scatter_is_empty(self) -> bool:
+        if not hasattr(self, "peak_scatter"):
+            return True
+        ps = self.peak_scatter
+        # list/tuple: empty if no elements
+        if isinstance(ps, (list, tuple)):
+            return len(ps) == 0
+        # single artist: common for scatter -> PathCollection supports get_offsets()
+        if ps is None:
+            return True
+        get_offsets = getattr(ps, "get_offsets", None)
+        if callable(get_offsets):
+            return len(get_offsets()) == 0
+        # fallback: non-empty artist object means not empty
+        return False
+
+
     def export_peaks(self):
         rfile = self.controller.shared_data["rfile"]
-        rfile.find_maximas()
-        if rfile and rfile.peak_wavelengths is not None:
-            export_path = filedialog.asksaveasfilename(defaultextension=".csv",
-                                                       filetypes=[("CSV files", "*.csv"), ("All files", "*.*")])
-            if export_path:
+        folder_path = filedialog.askdirectory(title="Select a folder")
+        if not folder_path:
+            messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
+            return
+        p_s_e = self.peak_scatter_is_empty()
+        if isinstance(rfile, (list, tuple)):
+            if p_s_e:
+                self.find_and_plot_maximas()
+
+            for i, rf in enumerate(rfile):
                 try:
-                    peak_data = {
-                        'wavelength': rfile.peak_wavelengths,
-                        'intensity_linear': rfile.peak_values_linear,
-                        'intensity_logarithmic': rfile.peak_values_log
-                    }
-                    df_peaks = pd.DataFrame(peak_data)
-                    df_peaks.to_csv(export_path, index=False)
-                    messagebox.showinfo("Success", f"Peaks exported to {export_path}")
-                except Exception as e:
-                    messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
+                    rf.peak_wavelengths
+                except AttributeError:
+                    self.find_and_plot_maximas()
+                if rf and rf.peak_wavelengths is not None:
+                    # build a safe path and if the file exists, add a numeric suffix
+                    filename = f"{rf.plain_file_name}_peaks.csv"
+                    export_path = os.path.join(folder_path, filename)
+                    base, ext = os.path.splitext(filename)
+                    i = 1
+                    while os.path.exists(export_path):
+                        export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
+                        i += 1
+
+                    if export_path:
+                        try:
+                            peak_data = {
+                                'wavelength': rf.peak_wavelengths,
+                                'intensity_linear': rf.peak_values_linear,
+                                'intensity_logarithmic': rf.peak_values_log
+                            }
+                            df_peaks = pd.DataFrame(peak_data)
+                            df_peaks.to_csv(export_path, index=False)
+                            messagebox.showinfo("Success", f"Peaks exported to {export_path}")
+                        except Exception as e:
+                            messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
+                else:
+                    messagebox.showwarning("No Peaks", "No peaks found to export. Please find maximas first.")
         else:
-            messagebox.showwarning("No Peaks", "No peaks found to export. Please find maximas first.")
+            if p_s_e:
+                self.find_and_plot_maximas()
+            try:
+                rfile.peak_wavelengths
+            except AttributeError:
+                self.find_and_plot_maximas()
+            if rfile and rfile.peak_wavelengths is not None:
+                filename = f"{rfile.plain_file_name}_peaks.csv"
+                export_path = os.path.join(folder_path, filename)
+                base, ext = os.path.splitext(filename)
+                i = 1
+                while os.path.exists(export_path):
+                    export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
+                    i += 1
+
+                if export_path:
+                    try:
+                        peak_data = {
+                            'wavelength': rfile.peak_wavelengths,
+                            'intensity_linear': rfile.peak_values_linear,
+                            'intensity_logarithmic': rfile.peak_values_log
+                        }
+                        df_peaks = pd.DataFrame(peak_data)
+                        df_peaks.to_csv(export_path, index=False)
+                        messagebox.showinfo("Success", f"Peaks exported to {export_path}")
+                    except Exception as e:
+                        messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
+            else:
+                messagebox.showwarning("No Peaks", "No peaks found to export. Please find maximas first.")
 
 
-    def dummy_f(self):
-        pass
+    def clear_maximas(self):
+        ps = getattr(self, "peak_scatter", None)
+        if not ps:
+            return
+
+        def _try_remove(artist):
+            remover = getattr(artist, "remove", None)
+            if callable(remover):
+                try:
+                    remover()
+                    return True
+                except Exception:
+                    pass
+            try:
+                self.ax.collections.remove(artist)
+                return True
+            except ValueError:
+                return False
+            except Exception:
+                return False
+
+        if isinstance(ps, (list, tuple)):
+            for a in ps:
+                _try_remove(a)
+            self.peak_scatter = []
+        else:
+            _try_remove(ps)
+            self.peak_scatter = None
+
+        # update display
+        try:
+            self.canvas.draw_idle()
+        except Exception:
+            pass
+
 
     def _on_scroll(self, event):
         """Zoom in/out around the mouse pointer for the embedded axes."""
