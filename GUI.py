@@ -1,89 +1,444 @@
 import tkinter as tk
-from tkinter import filedialog
+from tkinter import filedialog, messagebox
 from analyse import RFile
-#variable to define if logarythmic scale is on or not
-is_on = False
+import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+import numpy as np
+import os
+import pandas as pd
 
-def choose_file():
-    file_path = filedialog.askopenfilename()
-    if file_path:
-        if is_on:
-            print("Selected file:", file_path, " \nPresented in logarythmic scale")
-            file = RFile(file_path)
-            file.read_file()
-            file.plot_logarithmic()
+class SpectraAnalyzerGUI(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.protocol("WM_DELETE_WINDOW", self.close_all)
+
+        self.title("Spectra Analyzer")
+        self.geometry("1000x700")
+        self.configure(bg="#1f1742")
+        self.style_config = {
+            "bg_color": "#1f1742",
+            "text_color": "white",
+            "font_main": ("Calibri", 24),
+            "font_sub": ("Calibri", 18),
+            "font_btn": ("Arial", 12)
+        }
+
+        self.shared_data = {"rfile": None, "is_log_scale": False}
+
+        container = tk.Frame(self, bg=self.style_config["bg_color"]) # holds all pages
+        container.pack(side="top", fill="both", expand=True)
+        container.grid_rowconfigure(0, weight=1)
+        container.grid_columnconfigure(0, weight=1)
+
+        self.frames = {}
+
+        # initializing all pages
+        for F in (StartPage, AnalysisPage):
+            frame = F(parent=container, controller=self)
+            self.frames[F] = frame
+            frame.grid(row=0, column=0, sticky="nsew") # stacking all frames in the same cell. nsew stretches pages to all directions
+
+        self.show_frame(StartPage)
+
+    
+    def show_frame(self, page_class):
+        frame = self.frames[page_class]
+        frame.tkraise()
+        if page_class == AnalysisPage:
+            frame.update_plot_view()
+
+    def close_all(self):
+        plt.close('all')
+        self.quit()
+        self.destroy()
+
+
+class StartPage(tk.Frame):
+    def __init__(self, parent, controller):
+        super().__init__(parent)
+        self.controller = controller
+        style = controller.style_config
+        self.is_log_scale = False
+        self.configure(bg=style["bg_color"])
+
+        # Start Screen labels
+        lbl = tk.Label(self, text="SpectraAnalyzer", bg=style["bg_color"], fg=style["text_color"], font=style["font_main"])
+        lbl.pack(pady=8)
+        left_lbl = tk.Label(self, text="Graph plotting", bg=style["bg_color"], fg=style["text_color"], font=style["font_main"])
+        left_lbl.pack(pady=9)
+        left_lbl.place(relx=0.25, rely = 0.20, anchor = 'center')
+
+        right_lbl = tk.Label(self, text="Data Analysis", bg=style["bg_color"], fg=style["text_color"], font=style["font_main"])
+        right_lbl.pack(pady=9)
+        right_lbl.place(relx=0.75, rely = 0.20, anchor='center')
+                
+        # Choose file button
+        self.choose_btn = tk.Button(self, text="Choose File", command=self.choose_file, width=20, height=2)
+        self.style_button(self.choose_btn)
+        self.choose_btn.place(relx=0.25, rely=0.40, anchor='center', x=0, y=-20)
+
+        # Toggle log button
+        self.toggle_btn = tk.Button(self, text="Logarithmic scale OFF", width=20, height=2, 
+                                    bg="white", relief="raised", command=self.toggle_scale)
+        self.toggle_btn.configure(fg="black", font=style["font_btn"])
+        self.toggle_btn.place(relx=0.25, rely=0.50, anchor='center', x=0, y=-5)
+
+        # Exit button
+        self.exit_btn = tk.Button(self, text="Exit", command=controller.close_all, width=20, height=2)
+        self.style_button(self.exit_btn)
+        self.exit_btn.place(relx=0.25, rely=0.60, anchor='center', x=0, y=10)
+        
+        # Open analysis
+        btn_analysis = tk.Button(self, text="Open Analysis Tool", command=self.open_analysis, width=20, height=2)
+        self.style_button(btn_analysis)
+        btn_analysis.place(relx=0.75, rely=0.40, anchor='center', x=0, y=-20)
+
+        # Status label
+        self.status_lbl = tk.Label(self, text="", bg=style["bg_color"], fg="lightgreen", font=("Arial", 10))
+        self.status_lbl.pack(side="bottom", pady=20)
+
+    def open_analysis(self):
+        # ensure the current log-scale state is available to AnalysisPage
+        self.controller.shared_data["is_log_scale"] = self.is_log_scale
+        self.controller.show_frame(AnalysisPage)
+
+    def style_button(self, button):
+        button.configure(bg="white", fg="black", font=self.controller.style_config["font_btn"])
+        button.bind("<Enter>", lambda e: button.config(bg="lightgrey"))
+        button.bind("<Leave>", lambda e: button.config(bg="white"))
+
+    def toggle_scale(self):
+        self.is_log_scale = not self.is_log_scale
+        if self.is_log_scale:
+            self.toggle_btn.config(text="Logarithmic scale ON", bg="lightgreen", relief="sunken")
         else:
-            print("Selected file:", file_path)
-            file = RFile(file_path)
-            file.read_file()
-            file.plot_linear()
+            self.toggle_btn.config(text="Logarithmic scale OFF", bg="white", relief="raised")
 
-    
+    def choose_file(self):
+        paths = filedialog.askopenfilenames(title="Select file(s)")
+        if paths:
+            processors = []
+            errors = []
+            for p in paths:
+                try:
+                    rf = RFile(p)
+                    rf.read_file()
+                    processors.append(rf)
+                except Exception as e:
+                    errors.append((p, str(e)))
 
-def main():
-    root = tk.Tk()
-    root.title("Simple Tkinter GUI")
-    root.geometry("1000x400")
-    root.configure(bg="plum1")
+            if len(processors) == 1:
+                self.controller.shared_data["rfile"] = processors[0]
+                self.status_lbl.config(text=f"Loaded: {os.path.basename(processors[0].file_path)}")
+            else:
+                self.controller.shared_data["rfile"] = processors
+                names = [os.path.basename(r.file_path) for r in processors]
+                self.status_lbl.config(text=f"Loaded {len(processors)} files: {', '.join(names[:3])}{'...' if len(names)>3 else ''}")
 
-    # Main label text
-    lbl = tk.Label(root, text="SpectraAnalyzer", bg="plum1", font=("Calibri", 24))
-    lbl.pack(pady=8)
-    left_lbl = tk.Label(root, text="Graph plotting", bg="plum1", font=("Calibri", 18))
-    left_lbl.pack(pady=9)
-    left_lbl.place(relx=0.25, rely = 0.20, anchor = 'center')
+            if errors:
+                msg = "Some files failed to load:\n" + "\n".join([f"{os.path.basename(p)}: {err}" for p, err in errors])
+                messagebox.showwarning("Partial load", msg)
 
-    right_lbl = tk.Label(root, text="Data Analysis", bg="plum1", font=("Calibri", 18))
-    right_lbl.pack(pady=9)
-    right_lbl.place(relx=0.75, rely = 0.20, anchor='center')
-    #defining animation of a toggle button
-    def toggle():
-        global is_on
-        is_on = not is_on
 
-        if is_on:
-            toggle_btn.config(
-                text="Logarythimic scale ON",
-                bg="lightgreen",
-                relief="sunken"
-        )
+class AnalysisPage(tk.Frame):
+    def __init__(self, parent, controller):
+        super().__init__(parent)
+        self.controller = controller
+        style = controller.style_config
+        self.configure(bg=style["bg_color"])
+
+        top_frame = tk.Frame(self, bg=style["bg_color"])
+        top_frame.pack(side="top", fill="x", padx=10, pady=10)
+
+        lbl = tk.Label(top_frame, text="Analysis View", font=style["font_sub"], bg=style["bg_color"], fg="white")
+        lbl.pack(side="left")
+
+        # Buttons
+        btn_frame = tk.Frame(top_frame, bg=style["bg_color"])
+        btn_frame.pack(side="right")
+
+        tk.Button(btn_frame, text="Linear Plot", command=self.show_linear).pack(side="left", padx=5)
+        tk.Button(btn_frame, text="Log Plot", command=self.show_log).pack(side="left", padx=5)
+        tk.Button(btn_frame, text="Back Home", command=lambda: controller.show_frame(StartPage)).pack(side="left", padx=5)
+        self.fig = Figure(figsize=(5, 4), dpi=100)
+        self.ax = self.fig.add_subplot(111)
+
+        content_frame = tk.Frame(self, bg=style["bg_color"])
+        content_frame.pack(fill="both", expand = True, padx=10, pady=10)
+
+        ctrl_frame = tk.Frame(content_frame, width=80, bg=style["bg_color"])
+        ctrl_frame.pack(side="left", fill="y", padx=(0,10))
+        ctrl_frame.pack_propagate(False)
+
+        tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width=16).pack(pady=(20,5))
+        tk.Button(ctrl_frame, text="Export Maximas", command=self.export_peaks, width = 16).pack(pady=5)
+
+        plot_frame = tk.Frame(content_frame, bg = style["bg_color"])
+        plot_frame.pack(side="right", fill="both", expand=True)
+
+        self.canvas = FigureCanvasTkAgg(self.fig, master=plot_frame)
+        self.canvas.draw()
+        self.canvas.get_tk_widget().pack(side="top", fill="both", expand=True, padx=10, pady=10)
+
+        # Add the standard matplotlib navigation toolbar for interactivity
+        self.toolbar = NavigationToolbar2Tk(self.canvas, plot_frame)
+        self.toolbar.update()
+        # place toolbar below the canvas
+        self.canvas.get_tk_widget().pack_configure(padx=10, pady=(0,10))
+        self.toolbar.pack(side="top", fill="x")
+
+        # connect interactive events on the embedded canvas
+        self.canvas.mpl_connect('scroll_event', self._on_scroll)
+        
+
+    def update_plot_view(self):
+        rfile = self.controller.shared_data["rfile"]
+        if rfile:
+            is_log = self.controller.shared_data.get("is_log_scale", False)
+            if is_log:
+                self.show_log()
+            else:
+                self.show_linear()
         else:
-            toggle_btn.config(
-                text="Logarythimic scale OFF",
-                bg="white",
-                relief="raised"
-        )
-    
-    
-    # Choose File button
-    choose_button = tk.Button(root, text="Choose File", command=choose_file,  width=20, height=2)
-    choose_button.pack(pady=10)
-    choose_button.place(relx=0.25, rely=0.40, anchor='center', x=0, y=-20)
-    choose_button.configure(bg="white", fg="black", font=("Arial", 12))
-    choose_button.bind("<Enter>", lambda e: choose_button.config(bg="lightgrey"))
-    choose_button.bind("<Leave>", lambda e: choose_button.config(bg="white"))
+            self.ax.clear()
+            self.ax.text(0.5, 0.5, "No File Loaded", ha='center', va='center')
+            self.canvas.draw()
 
 
-   #Button switching logarythmic scale on the graph
-    toggle_btn = tk.Button(text="Logarythmic scale OFF", width=20, bg="white", relief="raised", height=2, command = toggle)
-    toggle_btn.pack(pady=10)
-    toggle_btn.place(relx=0.25, rely=0.50, anchor='center', x=0, y=-5)
-    toggle_btn.configure(bg="white", fg="black", font=("Arial", 12))
+    def show_linear(self):
+        self.clear_maximas()
+        rfile = self.controller.shared_data["rfile"]
+        self.controller.shared_data["is_log_scale"] = False
+        self.ax.clear()
+        if rfile:
+            if isinstance(rfile, (list, tuple)):
+                for i, rf in enumerate(rfile):
+                    color = f"C{(i)%10}"
+                    rf.plot_linear(ax=self.ax, clear=False, color=color, label=rf.file_name)
+                self.ax.set_title("Multiple files")
+                self.ax.legend()
+            else:
+                rfile.plot_linear(ax=self.ax)
+        self.canvas.draw()
 
 
+    def show_log(self):
+        self.clear_maximas()
+        rfile = self.controller.shared_data["rfile"]
+        self.controller.shared_data["is_log_scale"] = True
+        self.ax.clear()
+        if rfile:
+            if isinstance(rfile, (list, tuple)):
+                for i, rf in enumerate(rfile):
+                    color = f"C{(i)%10}"
+                    rf.plot_logarithmic(ax=self.ax, clear=False, color=color, label=rf.file_name)
+                self.ax.set_title("Multiple files")
+                self.ax.legend()
+            else:
+                rfile.plot_logarithmic(ax=self.ax)
+        self.canvas.draw()
 
 
+    def find_and_plot_maximas(self):
+        rfile = self.controller.shared_data["rfile"]
+        reds = plt.cm.Reds(np.linspace(0.3, 1, 10))
 
-    # Exit button
-    exit_button = tk.Button(root, text="Exit", command=root.quit, width=20, height=2)
-    exit_button.pack(pady=10)
-    exit_button.place(relx=0.25, rely=0.60, anchor='center', x=0, y=10)
-    exit_button.configure(bg="white", fg="black", font=("Arial", 12))
-    exit_button.bind("<Enter>", lambda e: exit_button.config(bg="lightgrey"))
-    exit_button.bind("<Leave>", lambda e: exit_button.config(bg="white"))
+        if rfile:
+            self.clear_maximas()
+            self.canvas
+            self.ax.set_title("Click two points to select peak search range")
+            self.canvas.draw()
+            pts = self.ax.figure.ginput(2, timeout=-1)  # user selects 2 points
+            wmin, wmax = sorted([pts[0][0], pts[1][0]])
+
+            self.ax.set_title("Click to select peak threshold (y-value)")
+            self.canvas.draw()
+            threshold_pt = self.ax.figure.ginput(1, timeout=-1)
+            threshold = threshold_pt[0][1]
+            
+            if isinstance(rfile,(list,tuple)):
+                self.peak_scatter = []
+                for i, rf in enumerate(rfile):
+                    rf.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
+                    if getattr(rf, "peak_wavelengths", None) is None: 
+                        continue
+                    sc = self.ax.scatter(rf.peak_wavelengths, rf.peak_values_log if self.controller.shared_data["is_log_scale"] else rf.peak_values_linear,
+                                    color=reds[i], marker='x', s=100, label=f"Peaks {rf.file_name}") # mark peaks
+                    self.peak_scatter.append(sc)
+                self.ax.legend()
+            else:
+                rfile.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
+                if len(getattr(rfile, "peak_wavelengths", None)) > 0:
+                    self.peak_scatter = self.ax.scatter(rfile.peak_wavelengths, rfile.peak_values_log if self.controller.shared_data["is_log_scale"] else rfile.peak_values_linear,
+                                    color='red', marker='x', s=100, label='Maximas') # mark peaks
+                self.ax.legend()
+            
+            self.canvas.draw()
 
 
-    root.mainloop()
+    def peak_scatter_is_empty(self) -> bool:
+        if not hasattr(self, "peak_scatter"):
+            return True
+        ps = self.peak_scatter
+        # list/tuple: empty if no elements
+        if isinstance(ps, (list, tuple)):
+            return len(ps) == 0
+        # single artist: common for scatter -> PathCollection supports get_offsets()
+        if ps is None:
+            return True
+        get_offsets = getattr(ps, "get_offsets", None)
+        if callable(get_offsets):
+            return len(get_offsets()) == 0
+        # fallback: non-empty artist object means not empty
+        return False
 
+
+    def export_peaks(self):
+        rfile = self.controller.shared_data["rfile"]
+        folder_path = filedialog.askdirectory(title="Select a folder")
+        if not folder_path:
+            messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
+            return
+        p_s_e = self.peak_scatter_is_empty()
+        if isinstance(rfile, (list, tuple)):
+            if p_s_e:
+                self.find_and_plot_maximas()
+
+            for i, rf in enumerate(rfile):
+                try:
+                    rf.peak_wavelengths
+                except AttributeError:
+                    self.find_and_plot_maximas()
+                if rf and rf.peak_wavelengths is not None:
+                    # build a safe path and if the file exists, add a numeric suffix
+                    filename = f"{rf.plain_file_name}_peaks.csv"
+                    export_path = os.path.join(folder_path, filename)
+                    base, ext = os.path.splitext(filename)
+                    i = 1
+                    while os.path.exists(export_path):
+                        export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
+                        i += 1
+
+                    if export_path:
+                        try:
+                            peak_data = {
+                                'wavelength': rf.peak_wavelengths,
+                                'intensity_linear': rf.peak_values_linear,
+                                'intensity_logarithmic': rf.peak_values_log
+                            }
+                            df_peaks = pd.DataFrame(peak_data)
+                            df_peaks.to_csv(export_path, index=False)
+                            messagebox.showinfo("Success", f"Peaks exported to {export_path}")
+                        except Exception as e:
+                            messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
+                else:
+                    messagebox.showwarning("No Peaks", "No peaks found to export. Please find maximas first.")
+        else:
+            if p_s_e:
+                self.find_and_plot_maximas()
+            try:
+                rfile.peak_wavelengths
+            except AttributeError:
+                self.find_and_plot_maximas()
+            if rfile and rfile.peak_wavelengths is not None:
+                filename = f"{rfile.plain_file_name}_peaks.csv"
+                export_path = os.path.join(folder_path, filename)
+                base, ext = os.path.splitext(filename)
+                i = 1
+                while os.path.exists(export_path):
+                    export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
+                    i += 1
+
+                if export_path:
+                    try:
+                        peak_data = {
+                            'wavelength': rfile.peak_wavelengths,
+                            'intensity_linear': rfile.peak_values_linear,
+                            'intensity_logarithmic': rfile.peak_values_log
+                        }
+                        df_peaks = pd.DataFrame(peak_data)
+                        df_peaks.to_csv(export_path, index=False)
+                        messagebox.showinfo("Success", f"Peaks exported to {export_path}")
+                    except Exception as e:
+                        messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
+            else:
+                messagebox.showwarning("No Peaks", "No peaks found to export. Please find maximas first.")
+
+
+    def clear_maximas(self):
+        ps = getattr(self, "peak_scatter", None)
+        if not ps:
+            return
+
+        def _try_remove(artist):
+            remover = getattr(artist, "remove", None)
+            if callable(remover):
+                try:
+                    remover()
+                    return True
+                except Exception:
+                    pass
+            try:
+                self.ax.collections.remove(artist)
+                return True
+            except ValueError:
+                return False
+            except Exception:
+                return False
+
+        if isinstance(ps, (list, tuple)):
+            for a in ps:
+                _try_remove(a)
+            self.peak_scatter = []
+        else:
+            _try_remove(ps)
+            self.peak_scatter = None
+
+        # update display
+        try:
+            self.canvas.draw_idle()
+        except Exception:
+            pass
+
+
+    def _on_scroll(self, event):
+        """Zoom in/out around the mouse pointer for the embedded axes."""
+        ax = event.inaxes
+        if ax is None or ax is not self.ax:
+            return
+
+        # base scale -- zoom in/out step
+        base_scale = 1.1
+        # determine direction
+        if event.button == 'up' or event.step > 0:
+            # zoom in
+            scale_factor = 1 / base_scale
+        else:
+            # zoom out
+            scale_factor = base_scale
+
+        xdata = event.xdata
+        ydata = event.ydata
+        xleft, xright = ax.get_xlim()
+        ybottom, ytop = ax.get_ylim()
+
+        new_width = (xright - xleft) * scale_factor
+        new_height = (ytop - ybottom) * scale_factor
+
+        relx = (xdata - xleft) / (xright - xleft)
+        rely = (ydata - ybottom) / (ytop - ybottom)
+
+        new_xleft = xdata - new_width * relx
+        new_xright = xdata + new_width * (1 - relx)
+        new_ybottom = ydata - new_height * rely
+        new_ytop = ydata + new_height * (1 - rely)
+
+        ax.set_xlim(new_xleft, new_xright)
+        ax.set_ylim(new_ybottom, new_ytop)
+        self.canvas.draw_idle()
+
+            
 if __name__ == "__main__":
-    main()
+    app = SpectraAnalyzerGUI()
+    app.mainloop()

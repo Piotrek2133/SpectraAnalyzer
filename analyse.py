@@ -3,11 +3,13 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import os
 import re
+from scipy.signal import argrelmax, find_peaks
 
 class RFile():
     def __init__(self, file_path):
         self.file_path = file_path
         self.file_name = ""
+        self.plain_file_name = ""
         self.laser_name = ""
         self.current = None
         self.temperature = None
@@ -29,6 +31,11 @@ class RFile():
         self.file_name = os.path.basename(self.file_path)
         self.ext = os.path.splitext(self.file_path)[1].lower()
         name = os.path.splitext(self.file_name)[0]
+        ext_l = [".csv", ".txt"]
+        if self.file_name[-4:] in ext_l:
+            self.plain_file_name = self.file_name[:-4]
+        else:
+            self.plain_file_name = self.file_name
 
         LASER_NAME_LENGTHS = {
         'J': 10,  # e.g. J1HC10_B66_
@@ -59,14 +66,14 @@ class RFile():
             self.is_log = False
         elif file_type == 'S':
             # Format: laser + S... + temperature + current
-            print(self.file_name)
+            # print(self.file_name)
             name_clean = self.file_name.rstrip('_')
             parts = name_clean.split('_')
-            print(parts)
+            # print(parts)
             current_str = parts[-1]
             self.current = float(current_str)
             temp_match = re.search(r'(\d+\.?\d*)C', self.file_name)
-            print(temp_match)
+            # print(temp_match)
             series_match = None
             curr_match = None
             self.is_log = False
@@ -138,11 +145,19 @@ class RFile():
 
         if self.is_log:
             df['intensity_logarithmic'] = raw
-            df['intensity_linear'] = 10 ** raw
+            df['intensity_linear'] = 10 ** (raw)
 
         else:
-            df['intensity_linear'] = raw
-            df['intensity_logarithmic'] = np.log10(np.where(raw > 0, raw, np.nan))
+            I = raw.to_numpy()
+
+            eps = 1e-12
+            if I.min() <= 0:
+                I_pos = I - I.min() + eps
+            else:
+                I_pos = I
+
+            df['intensity_linear'] = I
+            df['intensity_logarithmic'] = np.log10(I_pos)
 
         # Store processed data
         self.data_db = df
@@ -175,57 +190,123 @@ class RFile():
 
     """
 
-    def plot_linear(self):
+    def plot_linear(self, ax=None, color=None, label=None, clear=True):
+        self.is_log = False
         unit = "Db"
-
-        self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter')
-        plt.title(f'Selected file: {self.file_name}')
-        plt.xlabel('Wavelength [nm]')
-        plt.ylabel(f'Indtensity [{unit}]')
-        plt.grid(True)
-
-        plt.show()
-
-    def plot_logarithmic(self):
-        unit = "log Db"
-
-        if self.is_log:
-            self.data_db.plot(x='wavelength', y='intensity_logarithmic', kind='scatter')
-            plt.title(f'Selected file: {self.file_name}')
-            plt.xlabel('Wavelength [nm]')
-            plt.ylabel(f'Indtensity [{unit}]')
-            plt.grid(True)
-
+        if ax is None:
+            fig, ax_plot = plt.subplots()
+            show_window = True
         else:
-            self.data_db.plot(x='wavelength', y='intensity_linear', kind='scatter')
-            plt.title(f'Selected file: {self.file_name}')
-            plt.xlabel('Wavelength [nm]')
-            plt.ylabel(f'Indtensity [{unit}]')
-            plt.yscale('symlog', linthresh=1e-2)
-            plt.grid(True)
+            ax_plot = ax
+            if clear:
+                ax_plot.clear()
+            show_window = False
 
-        plt.show()
+        plot_kwargs = {'x': 'wavelength', 'y': 'intensity_linear', 'kind': 'scatter', 'ax': ax_plot, 's': 15}
+        if color is not None:
+            plot_kwargs['color'] = color
+        if label is not None:
+            plot_kwargs['label'] = label
+
+        self.data_db.plot(**plot_kwargs)
+
+        # Only set title/labels if not overlaying many plots without clear
+        if clear:
+            ax_plot.set_title(f'Selected file: {self.file_name}')
+        if label is not None:
+            ax_plot.legend()
+
+        ax_plot.set_xlabel('Wavelength [nm]')
+        ax_plot.set_ylabel(f'Indtensity [{unit}]')
+        ax_plot.grid(True)
+        if show_window:
+            plt.show()
+
+
+    def plot_logarithmic(self, ax=None, color=None, label=None, clear=True):
+        unit = "log Db"
+        self.is_log = True
+        if ax is None:
+            fig, ax_plot = plt.subplots()
+            show_window = True
+        else:
+            ax_plot = ax
+            if clear:
+                ax_plot.clear()
+            show_window = False
+
+        plot_kwargs = {'x': 'wavelength', 'y': 'intensity_logarithmic', 'kind': 'scatter', 'ax': ax_plot, 's': 15}
+        if color is not None:
+            plot_kwargs['color'] = color
+        if label is not None:
+            plot_kwargs['label'] = label
+
+        self.data_db.plot(**plot_kwargs)
+
+        if clear:
+            ax_plot.set_title(f'Selected file: {self.file_name}')
+        if label is not None:
+            ax_plot.legend()
+
+        ax_plot.set_ylabel(f'Indtensity [{unit}]')
+        ax_plot.set_xlabel('Wavelength [nm]')
+        ax_plot.grid(True)
+        if show_window:
+            plt.show()
 
     def __repr__(self):
         return (f"RFile(laser_name={self.laser_name}, "
                 f"current={self.current}, temperature={self.temperature}, "
                 f"series={self.series_of_measurements}, ext={self.ext})")
     
+    def find_maximas(self, wmin=None, wmax=None, threshold=None):
+        values = self.data_db['intensity'].values
+        indices = np.arange(len(values))
+
+        if wmin is not None and wmax is not None:
+            mask = (self.data_db['wavelength'] >= wmin) & (self.data_db['wavelength'] <= wmax) #filter data within selected range
+            values = values[mask]
+            indices = indices[mask]
+
+        no_of_points = len(values)
+        peaks = argrelmax(values, order=int(no_of_points/50))[0]  # Distance between peaks set to 2% of total no of points
+        #peaks = argrelmax(self.data_db['intensity'].values, order=750) #fixed peak distance for all files
+        
+        if threshold is not None:
+            peaks = peaks[values[peaks] >= threshold]  # Apply threshold filtering
+
+        original_indices = indices[peaks]
+            
+        self.peaks_indices = original_indices
+        self.peak_wavelengths = self.data_db['wavelength'].values[original_indices]
+        self.peak_value = self.data_db['intensity'].values[original_indices]
+        self.peak_values_linear = self.data_db['intensity_linear'].iloc[self.peaks_indices].values
+        self.peak_values_log = self.data_db['intensity_logarithmic'].iloc[self.peaks_indices].values
+
+        # Debug prints
+        #print("no of peaks", len(original_indices))
+        #print("length of data", len(values))
+        #print("corresponding values", self.peak_value)
+        #print("corresponding wavelengths", self.peak_wavelengths)
+
+        
+    
 
 
+if __name__ == "__main__":
+    # example_run.py
+    # file_path = r"file_path"
+    # C:\Users\Piotr\Desktop\Studia\PDP\Data\big apertures\big apertures\T1_HP1_00_20C_2.0mA_final.txt
+    file_path = r"C:\Users\Piotr\Desktop\Studia\PDP\Data\LightMachinery\LightMachinery\N1037_UC02_A58_25C_1.5mA.csv"
+    # C:\Users\Piotr\Desktop\Studia\PDP\Data\BEC\BEC\SPEC_CURR_J1_HC_A32_UC10__20.0C_0.16
+    # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0
+    # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0.2
+    #file_path = r"Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0"
 
-# example_run.py
-file_path = r"file_path"
-# C:\Users\Piotr\Desktop\Studia\PDP\Data\big apertures\big apertures\T1_HP1_00_20C_2.0mA_final.txt
-# C:\Users\Piotr\Desktop\Studia\PDP\Data\LightMachinery\LightMachinery\N1037_UC02_A58_25C_1.5mA.csv
-# C:\Users\Piotr\Desktop\Studia\PDP\Data\BEC\BEC\SPEC_CURR_J1_HC_A32_UC10__20.0C_0.16
-# Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0
-# Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0.2
-#file_path = r"Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0"
 
-
-#rf = RFile(file_path)
-#rf.read_file()          # read and parse file + filename metadata
-#rf.log_scale()         # Enable logarithmic scale for plotting
-#print(rf)               # show parsed metadata
-#rf.plot_data()          # display the plot
+    rf = RFile(file_path)
+    rf.read_file()          # read and parse file + filename metadata
+    print(rf.plain_file_name)
+    #rf.log_scale()         # Enable logarithmic scale for plotting
+    #print(rf)               # show parsed metadata
+    #rf.plot_data()          # display the plot
