@@ -167,12 +167,13 @@ class AnalysisPage(tk.Frame):
         content_frame = tk.Frame(self, bg=style["bg_color"])
         content_frame.pack(fill="both", expand = True, padx=10, pady=10)
 
-        ctrl_frame = tk.Frame(content_frame, width=80, bg=style["bg_color"])
+        ctrl_frame = tk.Frame(content_frame, width=100, bg=style["bg_color"])
         ctrl_frame.pack(side="left", fill="y", padx=(0,10))
         ctrl_frame.pack_propagate(False)
 
-        tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width=16).pack(pady=(20,5))
+        tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width = 16).pack(pady=(20,5))
         tk.Button(ctrl_frame, text="Export Maximas", command=self.export_peaks, width = 16).pack(pady=5)
+        tk.Button(ctrl_frame, text="Export Plots", command=self.export_plots, width = 16).pack(pady=5)
 
         plot_frame = tk.Frame(content_frame, bg = style["bg_color"])
         plot_frame.pack(side="right", fill="both", expand=True)
@@ -293,6 +294,22 @@ class AnalysisPage(tk.Frame):
         # fallback: non-empty artist object means not empty
         return False
 
+    def export_plots(self):
+        file_path = filedialog.asksaveasfilename(
+            defaultextension=".png",
+            filetypes=[("PNG Image", "*.png"),
+                       ("JPEG Image", "*.jpg"),
+                       ("All files", "*.*"), 
+                       ],
+                       title="Save Plot As...")
+        
+        if not file_path:
+            messagebox.showinfo("Export cancelled", "No file selected. Export cancelled.")
+            return
+        
+        self.ax.figure.savefig(file_path, dpi=300, bbox_inches="tight")
+        messagebox.showinfo("Success", f"Plot exported to:\n{file_path}")
+        
 
     def export_peaks(self):
         rfile = self.controller.shared_data["rfile"]
