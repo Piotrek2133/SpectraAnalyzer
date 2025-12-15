@@ -276,7 +276,14 @@ class RFile():
             peaks = peaks[values[peaks] >= threshold]  # Apply threshold filtering
 
         original_indices = indices[peaks]
-            
+
+        if len(original_indices) < 2:
+            return None
+
+        wavelengths = self.data_db['wavelength'].values[original_indices]
+
+        
+        self.spectral_width = wavelengths.max() - wavelengths.min()    
         self.peaks_indices = original_indices
         self.peak_wavelengths = self.data_db['wavelength'].values[original_indices]
         self.peak_value = self.data_db['intensity'].values[original_indices]
@@ -297,7 +304,7 @@ if __name__ == "__main__":
     # example_run.py
     # file_path = r"file_path"
     # C:\Users\Piotr\Desktop\Studia\PDP\Data\big apertures\big apertures\T1_HP1_00_20C_2.0mA_final.txt
-    file_path = r"C:\Users\Piotr\Desktop\Studia\PDP\Data\LightMachinery\LightMachinery\N1037_UC02_A58_25C_1.5mA.csv"
+    file_path = r"C:\Users\jasie\OneDrive - Politechnika Łódzka\Studia\7_semestr\Design project\SpectraAnalyzer\T1_HP1_00_20C_2.0mA_final.txt"
     # C:\Users\Piotr\Desktop\Studia\PDP\Data\BEC\BEC\SPEC_CURR_J1_HC_A32_UC10__20.0C_0.16
     # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0
     # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0.2
