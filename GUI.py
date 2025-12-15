@@ -173,6 +173,7 @@ class AnalysisPage(tk.Frame):
 
         tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width=16).pack(pady=(20,5))
         tk.Button(ctrl_frame, text="Export Maximas", command=self.export_peaks, width = 16).pack(pady=5)
+        # spectral width will be shown in the plot title
 
         plot_frame = tk.Frame(content_frame, bg = style["bg_color"])
         plot_frame.pack(side="right", fill="both", expand=True)
@@ -267,12 +268,24 @@ class AnalysisPage(tk.Frame):
                                     color=reds[i], marker='x', s=100, label=f"Peaks {rf.file_name}") # mark peaks
                     self.peak_scatter.append(sc)
                 self.ax.legend()
+                # show spectral widths in the axes title for multiple files
+                parts = []
+                for rf in rfile:
+                    sw = getattr(rf, 'spectral_width', None)
+                    parts.append(f"{rf.plain_file_name}: {('N/A' if sw is None else f'{sw:.6g} nm')}")
+                self.ax.set_title("Maximas — " + "; ".join(parts))
             else:
                 rfile.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
                 if len(getattr(rfile, "peak_wavelengths", None)) > 0:
                     self.peak_scatter = self.ax.scatter(rfile.peak_wavelengths, rfile.peak_values_log if self.controller.shared_data["is_log_scale"] else rfile.peak_values_linear,
                                     color='red', marker='x', s=100, label='Maximas') # mark peaks
                 self.ax.legend()
+                # show spectral width in the axes title for single file
+                sw = getattr(rfile, 'spectral_width', None)
+                if sw is None:
+                    self.ax.set_title(f"Maximas — Spectral width: N/A")
+                else:
+                    self.ax.set_title(f"Maximas — Spectral width: {sw:.6g} nm")
             
             self.canvas.draw()
 
@@ -328,8 +341,20 @@ class AnalysisPage(tk.Frame):
                                 'intensity_logarithmic': rf.peak_values_log
                             }
                             df_peaks = pd.DataFrame(peak_data)
-                            df_peaks.to_csv(export_path, index=False)
-                            messagebox.showinfo("Success", f"Peaks exported to {export_path}")
+                            # compute numeric spectral width (NaN if missing)
+                            sw = getattr(rf, 'spectral_width', None)
+                            try:
+                                sw_value = float(sw) if sw is not None else float('nan')
+                            except Exception:
+                                sw_value = float('nan')
+                            # write one-row summary, then append peaks table
+                            summary = pd.DataFrame({'plain_file_name': [rf.plain_file_name], 'spectral_width': [sw_value]})
+                            try:
+                                summary.to_csv(export_path, index=False)
+                                df_peaks.to_csv(export_path, mode='a', index=False)
+                                messagebox.showinfo("Success", f"Peaks exported to {export_path}")
+                            except Exception as e:
+                                messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
                         except Exception as e:
                             messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
                 else:
@@ -358,8 +383,18 @@ class AnalysisPage(tk.Frame):
                             'intensity_logarithmic': rfile.peak_values_log
                         }
                         df_peaks = pd.DataFrame(peak_data)
-                        df_peaks.to_csv(export_path, index=False)
-                        messagebox.showinfo("Success", f"Peaks exported to {export_path}")
+                        sw = getattr(rfile, 'spectral_width', None)
+                        try:
+                            sw_value = float(sw) if sw is not None else float('nan')
+                        except Exception:
+                            sw_value = float('nan')
+                        summary = pd.DataFrame({'plain_file_name': [rfile.plain_file_name], 'spectral_width': [sw_value]})
+                        try:
+                            summary.to_csv(export_path, index=False)
+                            df_peaks.to_csv(export_path, mode='a', index=False)
+                            messagebox.showinfo("Success", f"Peaks exported to {export_path}")
+                        except Exception as e:
+                            messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
                     except Exception as e:
                         messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
             else:
