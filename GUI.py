@@ -160,7 +160,8 @@ class AnalysisPage(tk.Frame):
 
         tk.Button(btn_frame, text="Linear Plot", command=self.show_linear).pack(side="left", padx=5)
         tk.Button(btn_frame, text="Log Plot", command=self.show_log).pack(side="left", padx=5)
-        tk.Button(btn_frame, text="Back Home", command=lambda: controller.show_frame(StartPage)).pack(side="left", padx=5)
+        self.btn_back_home = tk.Button(btn_frame, text="Back Home", command=lambda: controller.show_frame(StartPage))
+        self.btn_back_home.pack(side="left", padx=5)
         self.fig = Figure(figsize=(5, 4), dpi=100)
         self.ax = self.fig.add_subplot(111)
 
@@ -171,9 +172,16 @@ class AnalysisPage(tk.Frame):
         ctrl_frame.pack(side="left", fill="y", padx=(0,10))
         ctrl_frame.pack_propagate(False)
 
-        tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width = 16).pack(pady=(20,5))
-        tk.Button(ctrl_frame, text="Export Maximas", command=self.export_peaks, width = 16).pack(pady=5)
-        tk.Button(ctrl_frame, text="Export Plots", command=self.export_plots, width = 16).pack(pady=5)
+        # keep references so we can disable/enable while waiting for user clicks
+        self.btn_find_maximas = tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width = 16)
+        self.btn_find_maximas.pack(pady=(20,5))
+        self.btn_export_maximas = tk.Button(ctrl_frame, text="Export Maximas", command=self.export_peaks, width = 16)
+        self.btn_export_maximas.pack(pady=5)
+        self.btn_export_plots = tk.Button(ctrl_frame, text="Export Plots", command=self.export_plots, width = 16)
+        self.btn_export_plots.pack(pady=5)
+
+        # flag used to indicate a selection operation is in progress
+        self.selection_active = False
 
         plot_frame = tk.Frame(content_frame, bg = style["bg_color"])
         plot_frame.pack(side="right", fill="both", expand=True)
@@ -243,29 +251,53 @@ class AnalysisPage(tk.Frame):
 
     def find_and_plot_maximas(self):
         rfile = self.controller.shared_data["rfile"]
-        reds = plt.cm.Reds(np.linspace(0.3, 1, 10))
+        # reds = plt.cm.Reds(np.linspace(0.3, 1, 10))
+        if not rfile:
+            return -1
 
-        if rfile:
+        # avoid re-entry: if a selection is active, inform the user
+        if getattr(self, 'selection_active', False):
+            messagebox.showinfo("Busy", "A selection is already in progress.")
+            return -1
+
+        # mark selection active and disable controls
+        self._set_selection_mode(True)
+        try:
             self.clear_maximas()
-            self.canvas
+            # Prompt user to select two points; handle cancellation or incomplete input
             self.ax.set_title("Click two points to select peak search range")
             self.canvas.draw()
-            pts = self.ax.figure.ginput(2, timeout=-1)  # user selects 2 points
+            pts = self.ax.figure.ginput(2, timeout=-1)
+            # ginput may return fewer points if the user cancels/closes the window
+            if not pts or len(pts) < 2:
+                messagebox.showinfo("Selection cancelled", "Peak search range selection cancelled or incomplete.")
+                try:
+                    self.canvas.draw_idle()
+                except Exception:
+                    pass
+                return -1
             wmin, wmax = sorted([pts[0][0], pts[1][0]])
 
             self.ax.set_title("Click to select peak threshold (y-value)")
             self.canvas.draw()
             threshold_pt = self.ax.figure.ginput(1, timeout=-1)
+            if not threshold_pt or len(threshold_pt) < 1:
+                messagebox.showinfo("Selection cancelled", "Threshold selection cancelled.")
+                try:
+                    self.canvas.draw_idle()
+                except Exception:
+                    pass
+                return -1
             threshold = threshold_pt[0][1]
-            
-            if isinstance(rfile,(list,tuple)):
+
+            if isinstance(rfile, (list, tuple)):
                 self.peak_scatter = []
                 for i, rf in enumerate(rfile):
                     rf.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
-                    if getattr(rf, "peak_wavelengths", None) is None: 
+                    if getattr(rf, "peak_wavelengths", None) is None:
                         continue
                     sc = self.ax.scatter(rf.peak_wavelengths, rf.peak_values_log if self.controller.shared_data["is_log_scale"] else rf.peak_values_linear,
-                                    color=reds[i], marker='x', s=100, label=f"Peaks {rf.file_name}") # mark peaks
+                                         color='black', marker='x', s=100, label=f"Peaks {rf.file_name}")
                     self.peak_scatter.append(sc)
                 self.ax.legend()
                 # show spectral widths in the axes title for multiple files
@@ -276,18 +308,22 @@ class AnalysisPage(tk.Frame):
                 self.ax.set_title("Maximas — " + "; ".join(parts))
             else:
                 rfile.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
-                if len(getattr(rfile, "peak_wavelengths", None)) > 0:
+                p_w = getattr(rfile, "peak_wavelengths", None)
+                if p_w is not None and len(p_w) > 0:
                     self.peak_scatter = self.ax.scatter(rfile.peak_wavelengths, rfile.peak_values_log if self.controller.shared_data["is_log_scale"] else rfile.peak_values_linear,
-                                    color='red', marker='x', s=100, label='Maximas') # mark peaks
-                self.ax.legend()
+                                                         color='black', marker='x', s=100, label='Maximas')
+                    self.ax.legend()
                 # show spectral width in the axes title for single file
                 sw = getattr(rfile, 'spectral_width', None)
                 if sw is None:
-                    self.ax.set_title(f"Maximas — Spectral width: N/A")
+                    self.ax.set_title(f"Maximas: N/A — Spectral width: N/A")
                 else:
                     self.ax.set_title(f"Maximas — Spectral width: {sw:.6g} nm")
-            
+
             self.canvas.draw()
+        finally:
+            # always re-enable controls
+            self._set_selection_mode(False)
 
 
     def peak_scatter_is_empty(self) -> bool:
@@ -324,6 +360,11 @@ class AnalysisPage(tk.Frame):
         
 
     def export_peaks(self):
+        # don't start export while interactive selection is active
+        if getattr(self, 'selection_active', False):
+            messagebox.showinfo("Busy", "A selection is in progress. Please finish or cancel it before exporting.")
+            return
+
         rfile = self.controller.shared_data["rfile"]
         folder_path = filedialog.askdirectory(title="Select a folder")
         if not folder_path:
@@ -332,13 +373,19 @@ class AnalysisPage(tk.Frame):
         p_s_e = self.peak_scatter_is_empty()
         if isinstance(rfile, (list, tuple)):
             if p_s_e:
-                self.find_and_plot_maximas()
+                is_found = self.find_and_plot_maximas()
+                if is_found == -1:
+                    messagebox.showerror(f"Failed to export peaks\n")
+                    return
 
             for i, rf in enumerate(rfile):
                 try:
                     rf.peak_wavelengths
                 except AttributeError:
-                    self.find_and_plot_maximas()
+                    is_found = self.find_and_plot_maximas()
+                    if is_found == -1:
+                        messagebox.showerror(f"Failed to export peaks\n")
+                        return
                 if rf and rf.peak_wavelengths is not None:
                     # build a safe path and if the file exists, add a numeric suffix
                     filename = f"{rf.plain_file_name}_peaks.csv"
@@ -377,11 +424,17 @@ class AnalysisPage(tk.Frame):
                     messagebox.showwarning("No Peaks", "No peaks found to export. Please find maximas first.")
         else:
             if p_s_e:
-                self.find_and_plot_maximas()
+                is_found = self.find_and_plot_maximas()
+                if is_found == -1:
+                    messagebox.showerror(f"Failed to export peaks\n")
+                    return
             try:
                 rfile.peak_wavelengths
             except AttributeError:
-                self.find_and_plot_maximas()
+                is_found = self.find_and_plot_maximas()
+                if is_found == -1:
+                    messagebox.showerror(f"Failed to export peaks\n")
+                    return
             if rfile and rfile.peak_wavelengths is not None:
                 filename = f"{rfile.plain_file_name}_peaks.csv"
                 export_path = os.path.join(folder_path, filename)
@@ -451,6 +504,18 @@ class AnalysisPage(tk.Frame):
             self.canvas.draw_idle()
         except Exception:
             pass
+
+    def _set_selection_mode(self, active: bool):
+        """Enable/disable controls during interactive selection."""
+        self.selection_active = bool(active)
+        state = tk.DISABLED if active else tk.NORMAL
+        for btn_name in ("btn_find_maximas", "btn_export_maximas", "btn_export_plots", "btn_back_home"):
+            btn = getattr(self, btn_name, None)
+            if btn is not None:
+                try:
+                    btn.config(state=state)
+                except Exception:
+                    pass
 
 
     def _on_scroll(self, event):
