@@ -4,6 +4,7 @@ import matplotlib.pyplot as plt
 import os
 import re
 from scipy.signal import argrelmax, find_peaks
+from scipy.interpolate import interp1d
 
 class RFile():
     def __init__(self, file_path):
@@ -71,6 +72,8 @@ class RFile():
             parts = name_clean.split('_')
             # print(parts)
             current_str = parts[-1]
+            if current_str == 'int.txt':
+                current_str = parts[-2]
             self.current = float(current_str)
             temp_match = re.search(r'(\d+\.?\d*)C', self.file_name)
             # print(temp_match)
@@ -107,7 +110,12 @@ class RFile():
         if self.file_name[0] == 'N':
             skip_rows = 1
         elif self.file_name[0] in ['J', 'S']:
-            skip_rows = 35  # Python is 0-indexed, so row 36 → index 35
+            name_clean = self.file_name.rstrip('_')
+            parts = name_clean.split('_')
+            if parts[-1] == 'int.txt':
+                skip_rows = 0
+            else:
+                skip_rows = 35  # Python is 0-indexed, so row 36 → index 35
         else:
             skip_rows = 0
 
@@ -297,23 +305,67 @@ class RFile():
         #print("corresponding wavelengths", self.peak_wavelengths)
 
         
-    
+    def interpolation(self, step =0.004, out_dir=None): 
+        #                                   directory to save the new file    
+        if not hasattr(self, 'data_db'):
+            raise RuntimeError("No data loaded. Call read_file() first.")
+        df_copy = self.data_db.copy()
+        w = df_copy['wavelength'].values
+        I_lin = df_copy['intensity_linear'].values
+        I_log = df_copy['intensity_logarithmic']
+        #for files in the database the smallest jump is 0.004 nm, but they change
+        w_new = np.arange(w.min(), w.max(), step)
+
+        f_lin = interp1d(w, I_lin, bounds_error=False, fill_value="extrapolate")
+        f_log = interp1d(w, I_log, bounds_error=False, fill_value="extrapolate")
+
+        I_lin_new = f_lin(w_new)
+        I_log_new = f_log(w_new)
+
+        if self.is_log:
+            intensity_new = I_log_new
+        else:
+            intensity_new = I_lin_new
+
+        self.data_interp = pd.DataFrame({
+            'wavelength': w_new,
+            'intensity': intensity_new
+        })
+
+        base_dir = out_dir if out_dir else os.path.dirname(self.file_path)
+        base_name = os.path.splitext(self.file_name)[0]
+        out_name = f"{base_name}_int.txt"
+        out_path = os.path.join(base_dir, out_name)
+
+        with open(out_path, 'w') as f:
+            if self.file_name[0] == 'N':
+                f.write("Interpolated spectrum\n")
+            
+            self.data_interp.to_csv(
+                f,
+                sep='\t',
+                index=False,
+                header=False,
+                float_format="%.6e"
+            )
+        print(f"Interpolated file written to:\n{out_path}")
+
+        return self.data_interp
 
 
 if __name__ == "__main__":
     # example_run.py
     # file_path = r"file_path"
     # C:\Users\Piotr\Desktop\Studia\PDP\Data\big apertures\big apertures\T1_HP1_00_20C_2.0mA_final.txt
-    file_path = r"C:\Users\jasie\OneDrive - Politechnika Łódzka\Studia\7_semestr\Design project\SpectraAnalyzer\T1_HP1_00_20C_2.0mA_final.txt"
+    #file_path = r"C:\Users\Piotr\Desktop\Studia\PDP\Data\LightMachinery\LightMachinery\N1037_UC02_A58_25C_1.5mA.csv"
     # C:\Users\Piotr\Desktop\Studia\PDP\Data\BEC\BEC\SPEC_CURR_J1_HC_A32_UC10__20.0C_0.16
     # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0
     # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0.2
-    #file_path = r"Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0"
-
-
+    file_path = r"C:\Users\matri\OneDrive\Pulpit\Marta\Studia\Programming\DATA\BEC\SPEC_CURR_J1_HC_A32_UC10__20.0C_1.1"
     rf = RFile(file_path)
     rf.read_file()          # read and parse file + filename metadata
     print(rf.plain_file_name)
     #rf.log_scale()         # Enable logarithmic scale for plotting
     #print(rf)               # show parsed metadata
     #rf.plot_data()          # display the plot
+    rf.interpolation()
