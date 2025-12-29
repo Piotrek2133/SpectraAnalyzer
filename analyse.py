@@ -284,7 +284,14 @@ class RFile():
             peaks = peaks[values[peaks] >= threshold]  # Apply threshold filtering
 
         original_indices = indices[peaks]
-            
+
+        if len(original_indices) < 2:
+            return None
+
+        wavelengths = self.data_db['wavelength'].values[original_indices]
+
+        
+        self.spectral_width = wavelengths.max() - wavelengths.min()    
         self.peaks_indices = original_indices
         self.peak_wavelengths = self.data_db['wavelength'].values[original_indices]
         self.peak_value = self.data_db['intensity'].values[original_indices]
