@@ -225,7 +225,7 @@ class AnalysisPage(tk.Frame):
                 for i, rf in enumerate(rfile):
                     color = f"C{(i)%10}"
                     rf.plot_linear(ax=self.ax, clear=False, color=color, label=rf.file_name)
-                self.ax.set_title("Multiple files")
+                self.ax.set_title("Multiple plots")
                 self.ax.legend()
             else:
                 rfile.plot_linear(ax=self.ax)
@@ -242,7 +242,7 @@ class AnalysisPage(tk.Frame):
                 for i, rf in enumerate(rfile):
                     color = f"C{(i)%10}"
                     rf.plot_logarithmic(ax=self.ax, clear=False, color=color, label=rf.file_name)
-                self.ax.set_title("Multiple files")
+                self.ax.set_title("Multiple plots")
                 self.ax.legend()
             else:
                 rfile.plot_logarithmic(ax=self.ax)
@@ -299,13 +299,31 @@ class AnalysisPage(tk.Frame):
                     sc = self.ax.scatter(rf.peak_wavelengths, rf.peak_values_log if self.controller.shared_data["is_log_scale"] else rf.peak_values_linear,
                                          color='black', marker='x', s=100, label=f"Peaks {rf.file_name}")
                     self.peak_scatter.append(sc)
-                self.ax.legend()
-                # show spectral widths in the axes title for multiple files
-                parts = []
+                # Build legend entries: replace each file's legend label with filename + spectral width
+                handles, labels = self.ax.get_legend_handles_labels()
+                handle_map = {lab: h for h, lab in zip(handles, labels)}
+                new_handles = []
+                new_labels = []
                 for rf in rfile:
+                    # prefer the plotted line label (rf.file_name), fallback to plain_file_name
+                    key = getattr(rf, 'file_name', None) or getattr(rf, 'plain_file_name', None)
+                    h = handle_map.get(key)
                     sw = getattr(rf, 'spectral_width', None)
-                    parts.append(f"{rf.plain_file_name}: {('N/A' if sw is None else f'{sw:.6g} nm')}")
-                self.ax.set_title("Maximas — " + "; ".join(parts))
+                    if sw is None or (isinstance(sw, float) and np.isnan(sw)):
+                        sw_num = 'N/A'
+                    else:
+                        try:
+                            sw_num = f"{float(sw):.6g}"
+                        except Exception:
+                            sw_num = str(sw)
+                    if h is not None:
+                        new_handles.append(h)
+                        # two-line legend label: first line = title, second line = numeric spectral width
+                        new_labels.append(f"{key}\n Spectral width: {sw_num}")
+                if new_handles:
+                    self.ax.legend(new_handles, new_labels)
+                # when multiple files are plotted, use a short, clear title
+                self.ax.set_title("Maximas — Multiple plots")
             else:
                 rfile.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
                 p_w = getattr(rfile, "peak_wavelengths", None)
@@ -410,11 +428,17 @@ class AnalysisPage(tk.Frame):
                                 sw_value = float(sw) if sw is not None else float('nan')
                             except Exception:
                                 sw_value = float('nan')
-                            # write one-row summary, then append peaks table
-                            summary = pd.DataFrame({'plain_file_name': [rf.plain_file_name], 'spectral_width': [sw_value]})
+                            # write a small header block (title, blank line, spectral width),
+                            # then write the peaks table so spectral width appears on the 3rd row
                             try:
-                                summary.to_csv(export_path, index=False)
-                                df_peaks.to_csv(export_path, mode='a', index=False)
+                                sw_str = 'N/A' if (sw_value is None or (isinstance(sw_value, float) and np.isnan(sw_value))) else f"{sw_value}"
+                                # write header: first line is plain file name, third line contains spectral width
+                                with open(export_path, 'w', newline='', encoding='utf-8') as f:
+                                    f.write(f"{rf.plain_file_name}\n")
+                                    f.write("\n")
+                                    f.write(f"Spectral width: {sw_str}\n")
+                                    f.write("\n")
+                                    df_peaks.to_csv(f, index=False)
                                 messagebox.showinfo("Success", f"Peaks exported to {export_path}")
                             except Exception as e:
                                 messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
@@ -457,10 +481,16 @@ class AnalysisPage(tk.Frame):
                             sw_value = float(sw) if sw is not None else float('nan')
                         except Exception:
                             sw_value = float('nan')
-                        summary = pd.DataFrame({'plain_file_name': [rfile.plain_file_name], 'spectral_width': [sw_value]})
+                        # write a small header block (title, blank line, spectral width),
+                        # then write the peaks table so spectral width appears on the 3rd row
                         try:
-                            summary.to_csv(export_path, index=False)
-                            df_peaks.to_csv(export_path, mode='a', index=False)
+                            sw_str = 'N/A' if (sw_value is None or (isinstance(sw_value, float) and np.isnan(sw_value))) else f"{sw_value}"
+                            with open(export_path, 'w', newline='', encoding='utf-8') as f:
+                                f.write(f"{rfile.plain_file_name}\n")
+                                f.write("\n")
+                                f.write(f"Spectral width: {sw_str}\n")
+                                f.write("\n")
+                                df_peaks.to_csv(f, index=False)
                             messagebox.showinfo("Success", f"Peaks exported to {export_path}")
                         except Exception as e:
                             messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
