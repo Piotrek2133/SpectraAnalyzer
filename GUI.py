@@ -295,12 +295,17 @@ class AnalysisPage(tk.Frame):
 
             if isinstance(rfile, (list, tuple)):
                 self.peak_scatter = []
+                label_used = False
                 for i, rf in enumerate(rfile):
                     rf.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
                     if getattr(rf, "peak_wavelengths", None) is None:
                         continue
+
+                    label = "Peaks" if not label_used else "_nolegend_"
+                    label_used = True
+                    
                     sc = self.ax.scatter(rf.peak_wavelengths, rf.peak_values_log if self.controller.shared_data["is_log_scale"] else rf.peak_values_linear,
-                                         color='black', marker='x', s=100, label=f"Peaks {rf.file_name}")
+                                         color='black', marker='x', s=100, label=label)
                     self.peak_scatter.append(sc)
                 self.ax.legend()
                 # show spectral widths in the axes title for multiple files
