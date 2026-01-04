@@ -180,6 +180,9 @@ class AnalysisPage(tk.Frame):
         self.btn_export_plots = tk.Button(ctrl_frame, text="Export Plots", command=self.export_plots, width = 16)
         self.btn_export_plots.pack(pady=5)
 
+
+        self.btn_mode_density = tk.Button(ctrl_frame, text="Mode Density", command=self.plot_mode_density, width = 16)
+        self.btn_mode_density.pack(pady=5)
         # flag used to indicate a selection operation is in progress
         self.selection_active = False
 
@@ -292,12 +295,17 @@ class AnalysisPage(tk.Frame):
 
             if isinstance(rfile, (list, tuple)):
                 self.peak_scatter = []
+                label_used = False
                 for i, rf in enumerate(rfile):
                     rf.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
                     if getattr(rf, "peak_wavelengths", None) is None:
                         continue
+
+                    label = "Peaks" if not label_used else "_nolegend_"
+                    label_used = True
+                    
                     sc = self.ax.scatter(rf.peak_wavelengths, rf.peak_values_log if self.controller.shared_data["is_log_scale"] else rf.peak_values_linear,
-                                         color='black', marker='x', s=100, label=f"Peaks {rf.file_name}")
+                                         color='black', marker='x', s=100, label=label)
                     self.peak_scatter.append(sc)
                 # Build legend entries: replace each file's legend label with filename + spectral width
                 handles, labels = self.ax.get_legend_handles_labels()
@@ -359,23 +367,57 @@ class AnalysisPage(tk.Frame):
             return len(get_offsets()) == 0
         # fallback: non-empty artist object means not empty
         return False
-
+        
     def export_plots(self):
-        file_path = filedialog.asksaveasfilename(
-            defaultextension=".png",
-            filetypes=[("PNG Image", "*.png"),
-                       ("JPEG Image", "*.jpg"),
-                       ("All files", "*.*"), 
-                       ],
-                       title="Save Plot As...")
-        
-        if not file_path:
-            messagebox.showinfo("Export cancelled", "No file selected. Export cancelled.")
+        if getattr(self, 'selection_active', False):
+            messagebox.showinfo(
+                "Busy",
+                "A selection is in progress. Please finish or cancel it before exporting."
+            )
             return
-        
-        self.ax.figure.savefig(file_path, dpi=300, bbox_inches="tight")
-        messagebox.showinfo("Success", f"Plot exported to:\n{file_path}")
-        
+
+        # export directory
+        export_dir = os.path.join(os.getcwd(), "plots")
+
+        # ensure directory exists, else create it
+        try:
+            os.makedirs(export_dir, exist_ok=True)
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to create export directory:\n{e}")
+            return
+
+        # get reference file for naming
+        rfile = self.controller.shared_data.get("rfile")
+        if not rfile:
+            messagebox.showerror("Error", "No data loaded. Nothing to export.")
+            return
+
+        # base filename
+        try:
+            base_name = rfile.plain_file_name
+        except AttributeError:
+            base_name = "plot"
+
+        filename = f"{base_name}_plot.png"
+        export_path = os.path.join(export_dir, filename)
+
+        # avoid overwriting existing files
+        base, ext = os.path.splitext(filename)
+        i = 1
+        while os.path.exists(export_path):
+            export_path = os.path.join(export_dir, f"{base}_{i}{ext}")
+            i += 1
+
+        # save the figure
+        try:
+            self.ax.figure.savefig(
+                export_path,
+                dpi=300,
+                bbox_inches="tight"
+            )
+            messagebox.showinfo("Success", f"Plot exported to:\n{export_path}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to export plot:\n{e}")
 
     def export_peaks(self):
         # don't start export while interactive selection is active
@@ -547,6 +589,55 @@ class AnalysisPage(tk.Frame):
                 except Exception:
                     pass
 
+    def plot_mode_density(self):
+        rfile = self.controller.shared_data["rfile"]
+
+        if not hasattr(rfile, "peak_wavelengths"):
+            messagebox.showwarning("No Peaks", "No peaks found. Please find maximas first.")
+            return
+        
+        dialog = tk.Toplevel(self)
+        dialog.title("Mode Density Settings")
+        dialog.geometry("300x150")
+        dialog.transient(self)
+        dialog.grab_set()
+
+        tk.Label(dialog, text="Step Δλ [nm]:").pack(pady=5)
+
+        step_var = tk.DoubleVar(value=0.5)
+        step_entry = tk.Entry(dialog, textvariable=step_var, width=10)
+        step_entry.pack()
+        step_entry.focus_set()
+
+        def validate_and_plot():
+            try:
+                step = step_var.get()
+                if step <= 0:
+                    raise ValueError
+            except Exception:
+                messagebox.showerror("Invalid Input", "Please enter a valid positive number for step Δλ.")
+                return
+            
+            dialog.destroy()
+            
+            wmin = rfile.peak_range_min
+            wmax = rfile.peak_range_max
+
+            bin_centers,counts = rfile.compute_mode_density(wmin=wmin, wmax=wmax, step=step)
+
+            self.ax.clear()
+            
+            self.ax.step(bin_centers, counts, where="mid")
+            self.ax.set_xlabel("Wavelength [nm]")
+            self.ax.set_ylabel("Number of Modes")
+            self.ax.set_title(f"Mode Density (Δλ={step} nm)")
+            self.ax.grid(True)
+            max_count = max(counts)
+            self.ax.set_yticks(range(0, max_count + 1))
+
+            self.canvas.draw()
+
+        tk.Button(dialog, text="OK", width=10, command=validate_and_plot).pack(pady=15)
 
     def _on_scroll(self, event):
         """Zoom in/out around the mouse pointer for the embedded axes."""
