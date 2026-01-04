@@ -174,6 +174,7 @@ class AnalysisPage(tk.Frame):
         tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width = 16).pack(pady=(20,5))
         tk.Button(ctrl_frame, text="Export Maximas", command=self.export_peaks, width = 16).pack(pady=5)
         tk.Button(ctrl_frame, text="Export Plots", command=self.export_plots, width = 16).pack(pady=5)
+        tk.Button(ctrl_frame, text="Mode Density", command=self.plot_mode_density, width = 16).pack(pady=5)
 
         plot_frame = tk.Frame(content_frame, bg = style["bg_color"])
         plot_frame.pack(side="right", fill="both", expand=True)
@@ -418,6 +419,55 @@ class AnalysisPage(tk.Frame):
         except Exception:
             pass
 
+    def plot_mode_density(self):
+        rfile = self.controller.shared_data["rfile"]
+
+        if not hasattr(rfile, "peak_wavelengths"):
+            messagebox.showwarning("No Peaks", "No peaks found. Please find maximas first.")
+            return
+        
+        dialog = tk.Toplevel(self)
+        dialog.title("Mode Density Settings")
+        dialog.geometry("300x150")
+        dialog.transient(self)
+        dialog.grab_set()
+
+        tk.Label(dialog, text="Step Δλ [nm]:").pack(pady=5)
+
+        step_var = tk.DoubleVar(value=0.5)
+        step_entry = tk.Entry(dialog, textvariable=step_var, width=10)
+        step_entry.pack()
+        step_entry.focus_set()
+
+        def validate_and_plot():
+            try:
+                step = step_var.get()
+                if step <= 0:
+                    raise ValueError
+            except Exception:
+                messagebox.showerror("Invalid Input", "Please enter a valid positive number for step Δλ.")
+                return
+            
+            dialog.destroy()
+            
+            wmin = rfile.peak_range_min
+            wmax = rfile.peak_range_max
+
+            bin_centers,counts = rfile.compute_mode_density(wmin=wmin, wmax=wmax, step=step)
+
+            self.ax.clear()
+            
+            self.ax.step(bin_centers, counts, where="mid")
+            self.ax.set_xlabel("Wavelength [nm]")
+            self.ax.set_ylabel("Number of Modes")
+            self.ax.set_title(f"Mode Density (Δλ={step} nm)")
+            self.ax.grid(True)
+            max_count = max(counts)
+            self.ax.set_yticks(range(0, max_count + 1))
+
+            self.canvas.draw()
+
+        tk.Button(dialog, text="OK", width=10, command=validate_and_plot).pack(pady=15)
 
     def _on_scroll(self, event):
         """Zoom in/out around the mouse pointer for the embedded axes."""
