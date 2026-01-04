@@ -344,23 +344,57 @@ class AnalysisPage(tk.Frame):
             return len(get_offsets()) == 0
         # fallback: non-empty artist object means not empty
         return False
-
+        
     def export_plots(self):
-        file_path = filedialog.asksaveasfilename(
-            defaultextension=".png",
-            filetypes=[("PNG Image", "*.png"),
-                       ("JPEG Image", "*.jpg"),
-                       ("All files", "*.*"), 
-                       ],
-                       title="Save Plot As...")
-        
-        if not file_path:
-            messagebox.showinfo("Export cancelled", "No file selected. Export cancelled.")
+        if getattr(self, 'selection_active', False):
+            messagebox.showinfo(
+                "Busy",
+                "A selection is in progress. Please finish or cancel it before exporting."
+            )
             return
-        
-        self.ax.figure.savefig(file_path, dpi=300, bbox_inches="tight")
-        messagebox.showinfo("Success", f"Plot exported to:\n{file_path}")
-        
+
+        # export directory
+        export_dir = os.path.join(os.getcwd(), "plots")
+
+        # ensure directory exists, else create it
+        try:
+            os.makedirs(export_dir, exist_ok=True)
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to create export directory:\n{e}")
+            return
+
+        # get reference file for naming
+        rfile = self.controller.shared_data.get("rfile")
+        if not rfile:
+            messagebox.showerror("Error", "No data loaded. Nothing to export.")
+            return
+
+        # base filename
+        try:
+            base_name = rfile.plain_file_name
+        except AttributeError:
+            base_name = "plot"
+
+        filename = f"{base_name}_plot.png"
+        export_path = os.path.join(export_dir, filename)
+
+        # avoid overwriting existing files
+        base, ext = os.path.splitext(filename)
+        i = 1
+        while os.path.exists(export_path):
+            export_path = os.path.join(export_dir, f"{base}_{i}{ext}")
+            i += 1
+
+        # save the figure
+        try:
+            self.ax.figure.savefig(
+                export_path,
+                dpi=300,
+                bbox_inches="tight"
+            )
+            messagebox.showinfo("Success", f"Plot exported to:\n{export_path}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to export plot:\n{e}")
 
     def export_peaks(self):
         # don't start export while interactive selection is active

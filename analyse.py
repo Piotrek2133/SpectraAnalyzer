@@ -317,8 +317,14 @@ class RFile():
 
     def compute_mode_density(self, wmin, wmax, step):
 
-        if not hasattr(self, 'peak_wavelengths'):
-            raise ValueError("Peaks not found. Call find_maximas() first.")
+            if not hasattr(self, 'peak_wavelengths'):
+                raise ValueError("Peaks not found. Call find_maximas() first.")
+
+            bins = np.arange(wmin, wmax + step, step)
+            counts, edges = np.histogram(self.peak_wavelengths, bins=bins)
+            bin_centers = (edges[:-1] + edges[1:]) / 2
+
+            return bin_centers, counts
         
     def interpolation(self, step =0.004, out_dir=None): 
         #                                   directory to save the new file    
