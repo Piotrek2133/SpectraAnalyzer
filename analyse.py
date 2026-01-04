@@ -307,24 +307,12 @@ class RFile():
         self.peak_values_linear = self.data_db['intensity_linear'].iloc[self.peaks_indices].values
         self.peak_values_log = self.data_db['intensity_logarithmic'].iloc[self.peaks_indices].values
 
-        self.peak_range_min = wmin
-        self.peak_range_max = wmax
         # Debug prints
         #print("no of peaks", len(original_indices))
         #print("length of data", len(values))
         #print("corresponding values", self.peak_value)
         #print("corresponding wavelengths", self.peak_wavelengths)
 
-    def compute_mode_density(self, wmin, wmax, step):
-
-            if not hasattr(self, 'peak_wavelengths'):
-                raise ValueError("Peaks not found. Call find_maximas() first.")
-
-            bins = np.arange(wmin, wmax + step, step)
-            counts, edges = np.histogram(self.peak_wavelengths, bins=bins)
-            bin_centers = (edges[:-1] + edges[1:]) / 2
-
-            return bin_centers, counts
         
     def interpolation(self, step =0.004, out_dir=None): 
         #                                   directory to save the new file    
@@ -372,12 +360,6 @@ class RFile():
         print(f"Interpolated file written to:\n{out_path}")
 
         return self.data_interp
-        bins = np.arange(wmin, wmax + step, step)
-        counts, edges = np.histogram(self.peak_wavelengths, bins=bins)
-        bin_centers = (edges[:-1] + edges[1:]) / 2
-
-        return bin_centers, counts
-
 
 
 if __name__ == "__main__":
