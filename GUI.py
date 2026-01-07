@@ -643,7 +643,7 @@ class AnalysisPage(tk.Frame):
                             sw_txt = f"{float(sw):.6g}"
                         except Exception:
                             sw_txt = str(sw)
-                    label = f"{rf.file_name} (Spectral width: {sw_txt})"
+                    label = f"{rf.file_name}\n (Spectral width: {sw_txt})"
                     handles.append(line)
                     labels.append(label)
                 self.ax.set_xlabel("Wavelength [nm]")
