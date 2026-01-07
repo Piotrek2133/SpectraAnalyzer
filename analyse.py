@@ -276,16 +276,25 @@ class RFile():
             values = values[mask]
             indices = indices[mask]
 
-        no_of_points = len(values)
-        peaks = argrelmax(values, order=int(no_of_points/50))[0]  # Distance between peaks set to 2% of total no of points
+        # no_of_points = len(values)
+        # Think of the number
+        peaks = argrelmax(values, order=int(10))[0]  # Distance between peaks set to 2% of total no of points
         #peaks = argrelmax(self.data_db['intensity'].values, order=750) #fixed peak distance for all files
         
         if threshold is not None:
             peaks = peaks[values[peaks] >= threshold]  # Apply threshold filtering
 
+        print(peaks)
+
         original_indices = indices[peaks]
 
-        if len(original_indices) < 2:
+        if len(original_indices) < 1:
+            self.spectral_width = None   
+            self.peaks_indices = None
+            self.peak_wavelengths = None
+            self.peak_value = None
+            self.peak_values_linear = None
+            self.peak_values_log = None
             return None
 
         wavelengths = self.data_db['wavelength'].values[original_indices]
@@ -298,12 +307,24 @@ class RFile():
         self.peak_values_linear = self.data_db['intensity_linear'].iloc[self.peaks_indices].values
         self.peak_values_log = self.data_db['intensity_logarithmic'].iloc[self.peaks_indices].values
 
+        self.peak_range_min = wmin
+        self.peak_range_max = wmax
         # Debug prints
         #print("no of peaks", len(original_indices))
         #print("length of data", len(values))
         #print("corresponding values", self.peak_value)
         #print("corresponding wavelengths", self.peak_wavelengths)
 
+    def compute_mode_density(self, wmin, wmax, step):
+
+            if not hasattr(self, 'peak_wavelengths'):
+                raise ValueError("Peaks not found. Call find_maximas() first.")
+
+            bins = np.arange(wmin, wmax + step, step)
+            counts, edges = np.histogram(self.peak_wavelengths, bins=bins)
+            bin_centers = (edges[:-1] + edges[1:]) / 2
+
+            return bin_centers, counts
         
     def interpolation(self, step =0.004, out_dir=None): 
         #                                   directory to save the new file    
