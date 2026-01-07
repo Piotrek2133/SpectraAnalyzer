@@ -183,6 +183,13 @@ class AnalysisPage(tk.Frame):
 
         self.btn_mode_density = tk.Button(ctrl_frame, text="Mode Density", command=self.plot_mode_density, width = 16)
         self.btn_mode_density.pack(pady=5)
+        
+        tk.Label(ctrl_frame, text="Step size (nm)", font=style["font_btn"], bg=style["bg_color"], fg="white").pack(pady=(20,5))
+        self.step_var = tk.DoubleVar(value=0.004)
+        self.step_input = tk.Spinbox(ctrl_frame, from_=0.001, to=10.0, increment=0.001, 
+                                     textvariable=self.step_var, width=10)
+        self.step_input.pack()
+        tk.Button(ctrl_frame, text="Resample & Plot", command=self.run_interpolation).pack(pady=10)
         # flag used to indicate a selection operation is in progress
         self.selection_active = False
 
@@ -193,14 +200,11 @@ class AnalysisPage(tk.Frame):
         self.canvas.draw()
         self.canvas.get_tk_widget().pack(side="top", fill="both", expand=True, padx=10, pady=10)
 
-        # Add the standard matplotlib navigation toolbar for interactivity
         self.toolbar = NavigationToolbar2Tk(self.canvas, plot_frame)
         self.toolbar.update()
-        # place toolbar below the canvas
         self.canvas.get_tk_widget().pack_configure(padx=10, pady=(0,10))
         self.toolbar.pack(side="top", fill="x")
 
-        # connect interactive events on the embedded canvas
         self.canvas.mpl_connect('scroll_event', self._on_scroll)
         
 
@@ -573,6 +577,30 @@ class AnalysisPage(tk.Frame):
         except Exception:
             pass
 
+    def run_interpolation(self):
+            rfile = self.controller.shared_data["rfile"]
+
+            if not rfile:
+                messagebox.showwarning("No Data", "Please load a file first.")
+                return
+            
+            try:
+                step = float(self.step_input.get())
+
+                if isinstance(rfile, (list, tuple)):
+                    for rf in rfile:
+                        rf.interpolation(step)
+                else:
+                    rfile.interpolation(step)
+                
+                self.clear_maximas()
+                self.update_plot_view()
+                print(f"Resampled with step: {step} nm")
+                        
+            except ValueError:
+                messagebox.showerror("Error", "Invalid step size. Please enter a number.")
+            except Exception as e:
+                messagebox.showerror("Error", f"Interpolation failed: {e}")
     def _set_selection_mode(self, active: bool):
         """Enable/disable controls during interactive selection."""
         self.selection_active = bool(active)
