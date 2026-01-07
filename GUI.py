@@ -338,9 +338,9 @@ class AnalysisPage(tk.Frame):
                 # show spectral width in the axes title for single file
                 sw = getattr(rfile, 'spectral_width', None)
                 if sw is None:
-                    self.ax.set_title(f"Maximas: N/A — Spectral width: N/A")
+                    self.ax.set_title(f"{rfile.file_name}\nMaximas: N/A — Spectral width: N/A")
                 else:
-                    self.ax.set_title(f"Maximas — Spectral width: {sw:.6g} nm")
+                    self.ax.set_title(f"{rfile.file_name} — Spectral width: {sw:.6g} nm")
 
             self.canvas.draw()
         finally:
@@ -654,7 +654,7 @@ class AnalysisPage(tk.Frame):
                 if handles:
                     self.ax.legend(handles, labels)
                 if len(files)==1:
-                    self.ax.set_title(f"Mode Density — {files[0].file_name}")
+                    self.ax.set_title(f"Mode Density")
                 else:
                     self.ax.set_title("Mode Density — Multiple plots")
                 max_count = max(max(counts) for rf in files for counts in [rf.compute_mode_density(wmin=rf.peak_range_min, wmax=rf.peak_range_max, step=step)[1]])
@@ -671,7 +671,7 @@ class AnalysisPage(tk.Frame):
                 self.ax.step(bin_centers, counts, where="mid", label=rfile.file_name)
                 self.ax.set_xlabel("Wavelength [nm]")
                 self.ax.set_ylabel("Mode Density [counts]")
-                self.ax.set_title(f"Mode Density — {rfile.file_name}")
+                self.ax.set_title(f"Mode Density")
                 self.ax.grid(True)
                 self.ax.legend()
                 max_count = max(counts)
