@@ -588,9 +588,14 @@ class AnalysisPage(tk.Frame):
     def plot_mode_density(self):
         rfile = self.controller.shared_data["rfile"]
 
-        if not hasattr(rfile, "peak_wavelengths"):
-            messagebox.showwarning("No Peaks", "No peaks found. Please find maximas first.")
-            return
+        if isinstance(rfile, (list, tuple)):
+            if not any(hasattr(rf, "peak_wavelengths") for rf in rfile):
+                messagebox.showwarning("No Peaks", "No peaks found in one or more files. Please find maximas first.")
+                return
+        else:
+            if not hasattr(rfile, "peak_wavelengths"):
+                messagebox.showwarning("No Peaks", "No peaks found. Please find maximas first.")
+                return
         
         dialog = tk.Toplevel(self)
         dialog.title("Mode Density Settings")
@@ -615,24 +620,64 @@ class AnalysisPage(tk.Frame):
                 return
             
             dialog.destroy()
-            
-            wmin = rfile.peak_range_min
-            wmax = rfile.peak_range_max
-
-            bin_centers,counts = rfile.compute_mode_density(wmin=wmin, wmax=wmax, step=step)
-
             self.ax.clear()
-            
-            self.ax.step(bin_centers, counts, where="mid")
-            self.ax.set_xlabel("Wavelength [nm]")
-            self.ax.set_ylabel("Number of Modes")
-            self.ax.set_title(f"Mode Density (Δλ={step} nm)")
-            self.ax.grid(True)
-            max_count = max(counts)
-            self.ax.set_yticks(range(0, max_count + 1))
 
-            self.canvas.draw()
+            if isinstance(rfile, (list, tuple)):
+                files = rfile if isinstance(rfile, (list, tuple)) else [rfile]
+                handles = []
+                labels = []
+                for i, rf in enumerate(files):
+                    offset = i * 0.02  
+                    wmin = rf.peak_range_min
+                    wmax = rf.peak_range_max
 
+                    bin_centers, counts = rf.compute_mode_density(wmin=wmin, 
+                                                                wmax=wmax, 
+                                                                step=step)
+                    line, = self.ax.step(bin_centers, counts + offset, where="mid")
+                    sw = getattr(rf, 'spectral_width', None)
+                    if sw is None or (isinstance(sw, float) and np.isnan(sw)):
+                        sw_txt = 'N/A'
+                    else:
+                        try:
+                            sw_txt = f"{float(sw):.6g}"
+                        except Exception:
+                            sw_txt = str(sw)
+                    label = f"{rf.file_name} (Spectral width: {sw_txt})"
+                    handles.append(line)
+                    labels.append(label)
+                self.ax.set_xlabel("Wavelength [nm]")
+                self.ax.set_ylabel("Mode Density [counts] (offset for clarity)")
+                self.ax.set_title("Mode Density Plot")
+                self.ax.grid(True)
+
+                if handles:
+                    self.ax.legend(handles, labels)
+                if len(files)==1:
+                    self.ax.set_title(f"Mode Density — {files[0].file_name}")
+                else:
+                    self.ax.set_title("Mode Density — Multiple plots")
+                max_count = max(max(counts) for rf in files for counts in [rf.compute_mode_density(wmin=rf.peak_range_min, wmax=rf.peak_range_max, step=step)[1]])
+                self.ax.set_yticks(range(0, max_count + 1))
+
+                self.canvas.draw()
+            else:
+                wmin = rfile.peak_range_min
+                wmax = rfile.peak_range_max
+
+                bin_centers, counts = rfile.compute_mode_density(wmin=wmin, 
+                                                                wmax=wmax, 
+                                                                step=step)
+                self.ax.step(bin_centers, counts, where="mid", label=rfile.file_name)
+                self.ax.set_xlabel("Wavelength [nm]")
+                self.ax.set_ylabel("Mode Density [counts]")
+                self.ax.set_title(f"Mode Density — {rfile.file_name}")
+                self.ax.grid(True)
+                self.ax.legend()
+                max_count = max(counts)
+                self.ax.set_yticks(range(0, max_count + 1))
+
+                self.canvas.draw()
         tk.Button(dialog, text="OK", width=10, command=validate_and_plot).pack(pady=15)
 
     def _on_scroll(self, event):
