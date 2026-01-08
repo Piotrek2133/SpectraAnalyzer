@@ -337,8 +337,8 @@ class RFile():
         #for files in the database the smallest jump is 0.004 nm, but they change
         w_new = np.arange(w.min(), w.max(), step)
 
-        f_lin = interp1d(w, I_lin, bounds_error=False, fill_value="extrapolate")
-        f_log = interp1d(w, I_log, bounds_error=False, fill_value="extrapolate")
+        f_lin = interp1d(w, I_lin, kind='linear', bounds_error=False, fill_value="extrapolate")
+        f_log = interp1d(w, I_log, kind='linear', bounds_error=False, fill_value="extrapolate")
 
         I_lin_new = f_lin(w_new)
         I_log_new = f_log(w_new)
@@ -348,36 +348,43 @@ class RFile():
         else:
             intensity_new = I_lin_new
 
-        self.data_interp = pd.DataFrame({
+        self.data_db = pd.DataFrame({
             'wavelength': w_new,
-            'intensity': intensity_new
+            'intensity': intensity_new,
+            'intensity_linear': I_lin_new,
+            'intensity_logarithmic': I_log_new
         })
 
-        base_dir = out_dir if out_dir else os.path.dirname(self.file_path)
-        base_name = os.path.splitext(self.file_name)[0]
-        out_name = f"{base_name}_int.txt"
-        out_path = os.path.join(base_dir, out_name)
+        self.peak_wavelengths = None
+        self.peaks_indices = None
+        self.peak_values_linear = None 
+        self.peak_values_log = None
+        self.spectral_width = None
 
-        with open(out_path, 'w') as f:
-            if self.file_name[0] == 'N':
-                f.write("Interpolated spectrum\n")
+        print(f"Interpolation complete. New data points: {len(self.data_db)}")
+        # self.data_interp = pd.DataFrame({
+        #     'wavelength': w_new,
+        #     'intensity': intensity_new
+        # })
+
+        # base_dir = out_dir if out_dir else os.path.dirname(self.file_path)
+        # base_name = os.path.splitext(self.file_name)[0]
+        # out_name = f"{base_name}_int.txt"
+        # out_path = os.path.join(base_dir, out_name)
+
+        # with open(out_path, 'w') as f:
+        #     if self.file_name[0] == 'N':
+        #         f.write("Interpolated spectrum\n")
             
-            self.data_interp.to_csv(
-                f,
-                sep='\t',
-                index=False,
-                header=False,
-                float_format="%.6e"
-            )
-        print(f"Interpolated file written to:\n{out_path}")
-
-        return self.data_interp
-        bins = np.arange(wmin, wmax + step, step)
-        counts, edges = np.histogram(self.peak_wavelengths, bins=bins)
-        bin_centers = (edges[:-1] + edges[1:]) / 2
-
-        return bin_centers, counts
-
+        #     self.data_interp.to_csv(
+        #         f,
+        #         sep='\t',
+        #         index=False,
+        #         header=False,
+        #         float_format="%.6e"
+        #     )
+        # print(f"Interpolated file written to:\n{out_path}")
+        # return self.data_interp
 
 
 if __name__ == "__main__":
