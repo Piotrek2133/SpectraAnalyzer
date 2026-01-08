@@ -189,9 +189,11 @@ class AnalysisPage(tk.Frame):
         self.step_input = tk.Spinbox(ctrl_frame, from_=0.001, to=10.0, increment=0.001, 
                                      textvariable=self.step_var, width=10)
         self.step_input.pack()
-        tk.Button(ctrl_frame, text="Resample & Plot", command=self.run_interpolation).pack(pady=10)
+        self.btn_resample_plot = tk.Button(ctrl_frame, text="Resample & Plot", command=self.run_interpolation)
+        self.btn_resample_plot.pack(pady=10)
         # flag used to indicate a selection operation is in progress
         self.selection_active = False
+        self.display_density = False
 
         plot_frame = tk.Frame(content_frame, bg = style["bg_color"])
         plot_frame.pack(side="right", fill="both", expand=True)
@@ -209,6 +211,8 @@ class AnalysisPage(tk.Frame):
         
 
     def update_plot_view(self):
+        if self.display_density:
+            self._set_density_plot_mode(False)
         rfile = self.controller.shared_data["rfile"]
         if rfile:
             is_log = self.controller.shared_data.get("is_log_scale", False)
@@ -223,6 +227,8 @@ class AnalysisPage(tk.Frame):
 
 
     def show_linear(self):
+        if self.display_density:
+            self._set_density_plot_mode(False)
         self.clear_maximas()
         rfile = self.controller.shared_data["rfile"]
         self.controller.shared_data["is_log_scale"] = False
@@ -240,6 +246,8 @@ class AnalysisPage(tk.Frame):
 
 
     def show_log(self):
+        if self.display_density:
+            self._set_density_plot_mode(False)
         self.clear_maximas()
         rfile = self.controller.shared_data["rfile"]
         self.controller.shared_data["is_log_scale"] = True
@@ -601,17 +609,33 @@ class AnalysisPage(tk.Frame):
                 messagebox.showerror("Error", "Invalid step size. Please enter a number.")
             except Exception as e:
                 messagebox.showerror("Error", f"Interpolation failed: {e}")
+
+                
     def _set_selection_mode(self, active: bool):
         """Enable/disable controls during interactive selection."""
         self.selection_active = bool(active)
         state = tk.DISABLED if active else tk.NORMAL
-        for btn_name in ("btn_find_maximas", "btn_export_maximas", "btn_export_plots", "btn_back_home"):
+        for btn_name in ("btn_find_maximas", "btn_export_maximas", "btn_export_plots", "btn_back_home", "btn_mode_density", "btn_resample_plot"):
             btn = getattr(self, btn_name, None)
             if btn is not None:
                 try:
                     btn.config(state=state)
                 except Exception:
                     pass
+
+
+    def _set_density_plot_mode(self, active: bool):
+        """Enable/disable controls during interactive selection."""
+        self.display_density = bool(active)
+        state = tk.DISABLED if active else tk.NORMAL
+        for btn_name in ("btn_find_maximas", "btn_back_home", "btn_mode_density", "btn_resample_plot"):
+            btn = getattr(self, btn_name, None)
+            if btn is not None:
+                try:
+                    btn.config(state=state)
+                except Exception:
+                    pass
+
 
     def plot_mode_density(self):
         rfile = self.controller.shared_data["rfile"]
@@ -625,6 +649,7 @@ class AnalysisPage(tk.Frame):
                 messagebox.showwarning("No Peaks", "No peaks found. Please find maximas first.")
                 return
         
+        self._set_density_plot_mode(True)
         dialog = tk.Toplevel(self)
         dialog.title("Mode Density Settings")
         dialog.geometry("300x150")
@@ -671,7 +696,7 @@ class AnalysisPage(tk.Frame):
                             sw_txt = f"{float(sw):.6g}"
                         except Exception:
                             sw_txt = str(sw)
-                    label = f"{rf.file_name} (Spectral width: {sw_txt})"
+                    label = f"{rf.file_name}\n (Spectral width: {sw_txt})"
                     handles.append(line)
                     labels.append(label)
                 self.ax.set_xlabel("Wavelength [nm]")
