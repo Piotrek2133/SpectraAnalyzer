@@ -639,7 +639,7 @@ class AnalysisPage(tk.Frame):
 
     def plot_mode_density(self):
         rfile = self.controller.shared_data["rfile"]
-
+        # Ensure peaks are available
         if isinstance(rfile, (list, tuple)):
             if not any(hasattr(rf, "peak_wavelengths") for rf in rfile):
                 messagebox.showwarning("No Peaks", "No peaks found in one or more files. Please find maximas first.")
@@ -648,14 +648,16 @@ class AnalysisPage(tk.Frame):
             if not hasattr(rfile, "peak_wavelengths"):
                 messagebox.showwarning("No Peaks", "No peaks found. Please find maximas first.")
                 return
-        
+            
+        # Enter mode density plotting mode
         self._set_density_plot_mode(True)
+
+        # Prompt for step size
         dialog = tk.Toplevel(self)
         dialog.title("Mode Density Settings")
         dialog.geometry("300x150")
         dialog.transient(self)
         dialog.grab_set()
-
         tk.Label(dialog, text="Step Δλ [nm]:").pack(pady=5)
 
         step_var = tk.DoubleVar(value=0.5)
@@ -664,6 +666,7 @@ class AnalysisPage(tk.Frame):
         step_entry.focus_set()
 
         def validate_and_plot():
+            # Validate step size
             try:
                 step = step_var.get()
                 if step <= 0:
@@ -675,12 +678,13 @@ class AnalysisPage(tk.Frame):
             dialog.destroy()
             self.ax.clear()
 
+            # Plot mode density for each file selected
             if isinstance(rfile, (list, tuple)):
                 files = rfile if isinstance(rfile, (list, tuple)) else [rfile]
                 handles = []
                 labels = []
                 for i, rf in enumerate(files):
-                    offset = i * 0.02  
+                    offset = i * 0.02  # Vertical offset for clarity
                     wmin = rf.peak_range_min
                     wmax = rf.peak_range_max
 
@@ -689,6 +693,8 @@ class AnalysisPage(tk.Frame):
                                                                 step=step)
                     line, = self.ax.step(bin_centers, counts + offset, where="mid")
                     sw = getattr(rf, 'spectral_width', None)
+
+                    # Build legend label with spectral width
                     if sw is None or (isinstance(sw, float) and np.isnan(sw)):
                         sw_txt = 'N/A'
                     else:
@@ -699,6 +705,8 @@ class AnalysisPage(tk.Frame):
                     label = f"{rf.file_name}\n (Spectral width: {sw_txt})"
                     handles.append(line)
                     labels.append(label)
+                
+                # Set labels and title
                 self.ax.set_xlabel("Wavelength [nm]")
                 self.ax.set_ylabel("Mode Density [counts] (offset for clarity)")
                 self.ax.set_title("Mode Density Plot")
@@ -714,6 +722,8 @@ class AnalysisPage(tk.Frame):
                 self.ax.set_yticks(range(0, max_count + 1))
 
                 self.canvas.draw()
+                
+            # Single file case
             else:
                 wmin = rfile.peak_range_min
                 wmax = rfile.peak_range_max
