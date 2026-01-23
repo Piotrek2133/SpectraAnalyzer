@@ -183,6 +183,9 @@ class AnalysisPage(tk.Frame):
 
         self.btn_mode_density = tk.Button(ctrl_frame, text="Mode Density", command=self.plot_mode_density, width = 16)
         self.btn_mode_density.pack(pady=5)
+
+        self.btn_export_density = tk.Button(ctrl_frame, text="Export Mode Density", command=self.export_mode_density, width = 16)
+        self.btn_export_density.pack(pady=5)
         
         tk.Label(ctrl_frame, text="Step size (nm)", font=style["font_btn"], bg=style["bg_color"], fg="white").pack(pady=(20,5))
         self.step_var = tk.DoubleVar(value=0.004)
@@ -737,12 +740,84 @@ class AnalysisPage(tk.Frame):
                 self.ax.set_title(f"Mode Density")
                 self.ax.grid(True)
                 self.ax.legend()
+
+                
                 max_count = max(counts)
                 self.ax.set_yticks(range(0, max_count + 1))
+
 
                 self.canvas.draw()
         tk.Button(dialog, text="OK", width=10, command=validate_and_plot).pack(pady=15)
 
+    def check_mode_density_plotted(self) -> bool:
+        # check if mode density data is available
+        rfile = self.controller.shared_data["rfile"]
+        if isinstance(rfile, (list, tuple)):
+            for rf in rfile:
+                if not hasattr(rf, "counts") or not hasattr(rf, "bin_centers"):
+                    return False
+            return True
+
+    def export_mode_density(self):
+        # wait until mode density is plotted
+        if self.check_mode_density_plotted() is False:
+            messagebox.showwarning("Not in Mode Density Mode", "Please plot mode density first.")
+            return
+        # export directory
+        rfile = self.controller.shared_data["rfile"]
+        folder_path = filedialog.askdirectory(title="Select a folder")
+
+        if not folder_path:
+            messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
+            return
+        
+
+        # export multiple mode density data
+        if isinstance(rfile, (list, tuple)):
+            for rf in rfile:
+                if not hasattr(rf, "bin_centers") or not hasattr(rf, "counts"):
+                    messagebox.showwarning("No Mode Density Data", f"No mode density data found for {rf.file_name}. Please plot mode density first.")
+                    return
+                filename = f"{rf.plain_file_name}_mode_density.csv"
+                export_path = os.path.join(folder_path, filename)
+                base, ext = os.path.splitext(filename)
+                i = 1
+                while os.path.exists(export_path):
+                    export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
+                    i += 1
+
+                if export_path:
+                    try:
+                        density_data = {
+                            'bin_center_wavelength': rf.bin_centers,
+                            'mode_density_counts': rf.counts
+                        }
+                        df_density = pd.DataFrame(density_data)
+                        df_density.to_csv(export_path, index=False)
+                        # write a small header block (title), then write the density table
+                        
+                        messagebox.showinfo("Success", f"Mode density exported to {export_path}")
+                    except Exception as e:
+                        messagebox.showerror("Error", f"Failed to export mode density:\n{e}")
+        # export single mode density data
+        else:
+            filename = f"{rfile.plain_file_name}_mode_density.csv"
+            export_path = os.path.join(folder_path, filename)
+            if export_path:
+                try:
+                    density_data = {
+                        'bin_center_wavelength': rfile.bin_centers,
+                        'mode_density_counts': rfile.counts
+                    }
+                    df_density = pd.DataFrame(density_data)
+                    df_density.to_csv(export_path, index=False)
+                    # write a small header block (title), then write the density table
+                    
+                    messagebox.showinfo("Success", f"Mode density exported to {export_path}")
+                except Exception as e:
+                    messagebox.showerror("Error", f"Failed to export mode density:\n{e}")
+            
+        
     def _on_scroll(self, event):
         """Zoom in/out around the mouse pointer for the embedded axes."""
         ax = event.inaxes

@@ -317,7 +317,9 @@ class RFile():
 
             bins = np.arange(wmin, wmax + step, step)
             counts, edges = np.histogram(self.peak_wavelengths, bins=bins)
+            self.counts = counts
             bin_centers = (edges[:-1] + edges[1:]) / 2
+            self.bin_centers = bin_centers
 
             return bin_centers, counts
         
