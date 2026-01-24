@@ -591,20 +591,24 @@ class AnalysisPage(tk.Frame):
             if not rfile:
                 messagebox.showwarning("No Data", "Please load a file first.")
                 return
+            folder_path = filedialog.askdirectory(title="Select a folder")
+            if not folder_path:
+                messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
+                return
             
             try:
                 step = float(self.step_input.get())
 
                 if isinstance(rfile, (list, tuple)):
                     for rf in rfile:
-                        rf.interpolation(step)
+                        rf.interpolation(step, folder_path)
                 else:
-                    rfile.interpolation(step)
+                    rfile.interpolation(step, folder_path)
                 
                 self.clear_maximas()
                 self.update_plot_view()
                 print(f"Resampled with step: {step} nm")
-                        
+            
             except ValueError:
                 messagebox.showerror("Error", "Invalid step size. Please enter a number.")
             except Exception as e:

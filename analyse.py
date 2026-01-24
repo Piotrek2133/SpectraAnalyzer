@@ -362,29 +362,29 @@ class RFile():
         self.spectral_width = None
 
         print(f"Interpolation complete. New data points: {len(self.data_db)}")
-        # self.data_interp = pd.DataFrame({
-        #     'wavelength': w_new,
-        #     'intensity': intensity_new
-        # })
 
-        # base_dir = out_dir if out_dir else os.path.dirname(self.file_path)
-        # base_name = os.path.splitext(self.file_name)[0]
-        # out_name = f"{base_name}_int.txt"
-        # out_path = os.path.join(base_dir, out_name)
+        self.data_interp = pd.DataFrame({
+             'wavelength': w_new,
+             'intensity': intensity_new
+        })
+    
+        base_dir = out_dir if out_dir else os.path.dirname(self.file_path)
+        base_name = os.path.splitext(self.file_name)[0]
+        out_name = f"{base_name}_int.txt"
+        out_path = os.path.join(base_dir, out_name)
 
-        # with open(out_path, 'w') as f:
-        #     if self.file_name[0] == 'N':
-        #         f.write("Interpolated spectrum\n")
+        with open(out_path, 'w') as f:
+            if self.file_name[0] == 'N':
+                f.write("Interpolated spectrum\n")
             
-        #     self.data_interp.to_csv(
-        #         f,
-        #         sep='\t',
-        #         index=False,
-        #         header=False,
-        #         float_format="%.6e"
-        #     )
-        # print(f"Interpolated file written to:\n{out_path}")
-        # return self.data_interp
+            self.data_interp.to_csv(
+                f,
+                sep='\t',
+                index=False,
+                header=False,
+                float_format="%.6e"
+            )
+        print(f"Interpolated file written to:\n{out_path}")
 
 
 if __name__ == "__main__":
