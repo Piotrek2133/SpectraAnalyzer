@@ -191,8 +191,6 @@ class AnalysisPage(tk.Frame):
         self.step_input.pack()
         self.btn_resample_plot = tk.Button(ctrl_frame, text="Resample & Plot", command=self.run_interpolation)
         self.btn_resample_plot.pack(pady=10)
-        self.step_input.pack()
-
         # flag used to indicate a selection operation is in progress
         self.selection_active = False
         self.display_density = False
@@ -615,8 +613,6 @@ class AnalysisPage(tk.Frame):
                 messagebox.showerror("Error", "Invalid step size. Please enter a number.")
             except Exception as e:
                 messagebox.showerror("Error", f"Interpolation failed: {e}")
-
-
 
                 
     def _set_selection_mode(self, active: bool):
