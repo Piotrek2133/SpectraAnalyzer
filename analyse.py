@@ -268,26 +268,25 @@ class RFile():
                 f"series={self.series_of_measurements}, ext={self.ext})")
     
     def find_maximas(self, wmin=None, wmax=None, threshold=None):
+        # Assign variables for easier access later
         values = self.data_db['intensity'].values
         indices = np.arange(len(values))
 
+        # Filter data within selected range
         if wmin is not None and wmax is not None:
-            mask = (self.data_db['wavelength'] >= wmin) & (self.data_db['wavelength'] <= wmax) #filter data within selected range
+            mask = (self.data_db['wavelength'] >= wmin) & (self.data_db['wavelength'] <= wmax) 
             values = values[mask]
             indices = indices[mask]
 
-        # no_of_points = len(values)
         # Think of the number
-        peaks = argrelmax(values, order=int(10))[0]  # Distance between peaks set to 2% of total no of points
-        #peaks = argrelmax(self.data_db['intensity'].values, order=750) #fixed peak distance for all files
+        peaks = argrelmax(values, order=int(10))[0]  # Find local maxima with a minimum distance
         
         if threshold is not None:
             peaks = peaks[values[peaks] >= threshold]  # Apply threshold filtering
 
-        print(peaks)
-
         original_indices = indices[peaks]
 
+        # Handle case with no peaks found
         if len(original_indices) < 1:
             self.spectral_width = None   
             self.peaks_indices = None
@@ -296,10 +295,11 @@ class RFile():
             self.peak_values_linear = None
             self.peak_values_log = None
             return None
-
+        
+        # Get corresponding wavelengths
         wavelengths = self.data_db['wavelength'].values[original_indices]
 
-        
+        # Store results in the object
         self.spectral_width = wavelengths.max() - wavelengths.min()    
         self.peaks_indices = original_indices
         self.peak_wavelengths = self.data_db['wavelength'].values[original_indices]
@@ -309,11 +309,6 @@ class RFile():
 
         self.peak_range_min = wmin
         self.peak_range_max = wmax
-        # Debug prints
-        #print("no of peaks", len(original_indices))
-        #print("length of data", len(values))
-        #print("corresponding values", self.peak_value)
-        #print("corresponding wavelengths", self.peak_wavelengths)
 
     def compute_mode_density(self, wmin, wmax, step):
 
@@ -322,7 +317,9 @@ class RFile():
 
             bins = np.arange(wmin, wmax + step, step)
             counts, edges = np.histogram(self.peak_wavelengths, bins=bins)
+            self.counts = counts
             bin_centers = (edges[:-1] + edges[1:]) / 2
+            self.bin_centers = bin_centers
 
             return bin_centers, counts
         
