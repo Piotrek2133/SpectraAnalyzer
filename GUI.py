@@ -9,6 +9,9 @@ import os
 import pandas as pd
 
 class SpectraAnalyzerGUI(tk.Tk):
+    """
+    Main class of the application.
+    """
     def __init__(self):
         super().__init__()
         self.protocol("WM_DELETE_WINDOW", self.close_all)
@@ -55,6 +58,9 @@ class SpectraAnalyzerGUI(tk.Tk):
 
 
 class StartPage(tk.Frame):
+    """
+    Start page of the application. Displays buttons for loading the file.
+    """
     def __init__(self, parent, controller):
         super().__init__(parent)
         self.controller = controller
@@ -99,16 +105,26 @@ class StartPage(tk.Frame):
         self.status_lbl.pack(side="bottom", pady=20)
 
     def open_analysis(self):
+        """
+        Function for moving to analysis page.
+        """
         # ensure the current log-scale state is available to AnalysisPage
         self.controller.shared_data["is_log_scale"] = self.is_log_scale
         self.controller.show_frame(AnalysisPage)
 
     def style_button(self, button):
+        """
+        Function for defining the style of the button.
+        input: button
+        """
         button.configure(bg="white", fg="black", font=self.controller.style_config["font_btn"])
         button.bind("<Enter>", lambda e: button.config(bg="lightgrey"))
         button.bind("<Leave>", lambda e: button.config(bg="white"))
 
     def toggle_scale(self):
+        """
+        Functoin for setting the log scale on or off.
+        """
         self.is_log_scale = not self.is_log_scale
         if self.is_log_scale:
             self.toggle_btn.config(text="Logarithmic scale ON", bg="lightgreen", relief="sunken")
@@ -116,6 +132,9 @@ class StartPage(tk.Frame):
             self.toggle_btn.config(text="Logarithmic scale OFF", bg="white", relief="raised")
 
     def choose_file(self):
+        """
+        Function for choosing the file(s) to be loaded.
+        """
         paths = filedialog.askopenfilenames(title="Select file(s)")
         if paths:
             processors = []
@@ -142,6 +161,9 @@ class StartPage(tk.Frame):
 
 
 class AnalysisPage(tk.Frame):
+    """
+    Analysis page of the application.
+    """
     def __init__(self, parent, controller):
         super().__init__(parent)
         self.controller = controller
@@ -168,29 +190,35 @@ class AnalysisPage(tk.Frame):
         content_frame = tk.Frame(self, bg=style["bg_color"])
         content_frame.pack(fill="both", expand = True, padx=10, pady=10)
 
-        ctrl_frame = tk.Frame(content_frame, width=100, bg=style["bg_color"])
+        ctrl_frame = tk.Frame(content_frame, width=150, bg=style["bg_color"])
         ctrl_frame.pack(side="left", fill="y", padx=(0,10))
         ctrl_frame.pack_propagate(False)
 
         # keep references so we can disable/enable while waiting for user clicks
-        self.btn_find_maximas = tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width = 16)
+        self.btn_find_maximas = tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width = 21)
         self.btn_find_maximas.pack(pady=(20,5))
-        self.btn_export_maximas = tk.Button(ctrl_frame, text="Export Maximas", command=self.export_peaks, width = 16)
+        self.btn_export_maximas = tk.Button(ctrl_frame, text="Export Maximas", command=self.export_peaks, width = 21)
         self.btn_export_maximas.pack(pady=5)
-        self.btn_export_plots = tk.Button(ctrl_frame, text="Export Plots", command=self.export_plots, width = 16)
+        self.btn_export_plots = tk.Button(ctrl_frame, text="Export Plots", command=self.export_plots, width = 21)
         self.btn_export_plots.pack(pady=5)
 
-
-        self.btn_mode_density = tk.Button(ctrl_frame, text="Mode Density", command=self.plot_mode_density, width = 16)
+        self.btn_mode_density = tk.Button(ctrl_frame, text="Mode Density", command=self.plot_mode_density, width = 21)
         self.btn_mode_density.pack(pady=5)
+
+        self.btn_export_density = tk.Button(ctrl_frame, text="Export Mode Density", command=self.export_mode_density, width = 21)
+        self.btn_export_density.pack(pady=5)
         
         tk.Label(ctrl_frame, text="Step size (nm)", font=style["font_btn"], bg=style["bg_color"], fg="white").pack(pady=(20,5))
         self.step_var = tk.DoubleVar(value=0.004)
         self.step_input = tk.Spinbox(ctrl_frame, from_=0.001, to=10.0, increment=0.001, 
-                                     textvariable=self.step_var, width=10)
+                         textvariable=self.step_var, width=10)
         self.step_input.pack()
-        self.btn_resample_plot = tk.Button(ctrl_frame, text="Resample & Plot", command=self.run_interpolation)
+        self.btn_resample_plot = tk.Button(ctrl_frame, text="Resample & Plot", command=self.run_interpolation, width=21)
         self.btn_resample_plot.pack(pady=10)
+
+        self.btn_save_interpolated = tk.Button(ctrl_frame, text="Save resampled", command=self.save_interpolation, width = 21)
+        self.btn_save_interpolated.pack(pady=10)
+
         # flag used to indicate a selection operation is in progress
         self.selection_active = False
         self.display_density = False
@@ -209,8 +237,10 @@ class AnalysisPage(tk.Frame):
 
         self.canvas.mpl_connect('scroll_event', self._on_scroll)
         
-
     def update_plot_view(self):
+        """
+        Function for updating the plot display.
+        """
         if self.display_density:
             self._set_density_plot_mode(False)
         rfile = self.controller.shared_data["rfile"]
@@ -225,8 +255,10 @@ class AnalysisPage(tk.Frame):
             self.ax.text(0.5, 0.5, "No File Loaded", ha='center', va='center')
             self.canvas.draw()
 
-
     def show_linear(self):
+        """
+        Function for displaying linear plot.
+        """
         if self.display_density:
             self._set_density_plot_mode(False)
         self.clear_maximas()
@@ -244,8 +276,10 @@ class AnalysisPage(tk.Frame):
                 rfile.plot_linear(ax=self.ax)
         self.canvas.draw()
 
-
     def show_log(self):
+        """
+        Function for displaying logaritmic plot.
+        """
         if self.display_density:
             self._set_density_plot_mode(False)
         self.clear_maximas()
@@ -263,11 +297,13 @@ class AnalysisPage(tk.Frame):
                 rfile.plot_logarithmic(ax=self.ax)
         self.canvas.draw()
 
-
     def find_and_plot_maximas(self):
+        """
+        Function for finding and plotting maximas.
+        """
         rfile = self.controller.shared_data["rfile"]
-        # reds = plt.cm.Reds(np.linspace(0.3, 1, 10))
         if not rfile:
+            messagebox.showerror("Error", "No data loaded. Nothing to export.")
             return -1
 
         # avoid re-entry: if a selection is active, inform the user
@@ -359,9 +395,12 @@ class AnalysisPage(tk.Frame):
             # always re-enable controls
             self._set_selection_mode(False)
 
-
     def peak_scatter_is_empty(self) -> bool:
-        if not hasattr(self, "peak_scatter"):
+        """
+        Helper function informing if maximas were not found.
+        :rtype: bool
+        """
+        if getattr(self, "peak_scatter", None) is None:
             return True
         ps = self.peak_scatter
         # list/tuple: empty if no elements
@@ -377,21 +416,14 @@ class AnalysisPage(tk.Frame):
         return False
         
     def export_plots(self):
+        """
+        Function for saving plots to png.
+        """
         if getattr(self, 'selection_active', False):
             messagebox.showinfo(
                 "Busy",
                 "A selection is in progress. Please finish or cancel it before exporting."
             )
-            return
-
-        # export directory
-        export_dir = os.path.join(os.getcwd(), "plots")
-
-        # ensure directory exists, else create it
-        try:
-            os.makedirs(export_dir, exist_ok=True)
-        except Exception as e:
-            messagebox.showerror("Error", f"Failed to create export directory:\n{e}")
             return
 
         # get reference file for naming
@@ -400,11 +432,17 @@ class AnalysisPage(tk.Frame):
             messagebox.showerror("Error", "No data loaded. Nothing to export.")
             return
 
+        # export directory
+        export_dir = filedialog.askdirectory(title="Select a folder")
+        if not export_dir:
+            messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
+            return
+
         # base filename
         try:
             base_name = rfile.plain_file_name
         except AttributeError:
-            base_name = "plot"
+            base_name = "combined"
 
         filename = f"{base_name}_plot.png"
         export_path = os.path.join(export_dir, filename)
@@ -428,16 +466,24 @@ class AnalysisPage(tk.Frame):
             messagebox.showerror("Error", f"Failed to export plot:\n{e}")
 
     def export_peaks(self):
+        """
+        Function for exporting maximas to csv.
+        """
         # don't start export while interactive selection is active
         if getattr(self, 'selection_active', False):
             messagebox.showinfo("Busy", "A selection is in progress. Please finish or cancel it before exporting.")
             return
 
         rfile = self.controller.shared_data["rfile"]
+        if not rfile:
+            messagebox.showerror("Error", "No data loaded. Nothing to export.")
+            return
+        
         folder_path = filedialog.askdirectory(title="Select a folder")
         if not folder_path:
             messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
             return
+        
         p_s_e = self.peak_scatter_is_empty()
         if isinstance(rfile, (list, tuple)):
             if p_s_e:
@@ -454,48 +500,9 @@ class AnalysisPage(tk.Frame):
                     if is_found == -1:
                         messagebox.showerror(f"Failed to export peaks\n")
                         return
-                if rf and rf.peak_wavelengths is not None:
-                    # build a safe path and if the file exists, add a numeric suffix
-                    filename = f"{rf.plain_file_name}_peaks.csv"
-                    export_path = os.path.join(folder_path, filename)
-                    base, ext = os.path.splitext(filename)
-                    i = 1
-                    while os.path.exists(export_path):
-                        export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
-                        i += 1
-
-                    if export_path:
-                        try:
-                            peak_data = {
-                                'wavelength': rf.peak_wavelengths,
-                                'intensity_linear': rf.peak_values_linear,
-                                'intensity_logarithmic': rf.peak_values_log
-                            }
-                            df_peaks = pd.DataFrame(peak_data)
-                            # compute numeric spectral width (NaN if missing)
-                            sw = getattr(rf, 'spectral_width', None)
-                            try:
-                                sw_value = float(sw) if sw is not None else float('nan')
-                            except Exception:
-                                sw_value = float('nan')
-                            # write a small header block (title, blank line, spectral width),
-                            # then write the peaks table so spectral width appears on the 3rd row
-                            try:
-                                sw_str = 'N/A' if (sw_value is None or (isinstance(sw_value, float) and np.isnan(sw_value))) else f"{sw_value}"
-                                # write header: first line is plain file name, third line contains spectral width
-                                with open(export_path, 'w', newline='', encoding='utf-8') as f:
-                                    f.write(f"{rf.plain_file_name}\n")
-                                    f.write("\n")
-                                    f.write(f"Spectral width: {sw_str}\n")
-                                    f.write("\n")
-                                    df_peaks.to_csv(f, index=False)
-                                messagebox.showinfo("Success", f"Peaks exported to {export_path}")
-                            except Exception as e:
-                                messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
-                        except Exception as e:
-                            messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
-                else:
-                    messagebox.showwarning("No Peaks", "No peaks found to export. Please find maximas first.")
+                    
+                message = rf.save_peaks_to_csv(folder_path)
+                self.show_message(message)
         else:
             if p_s_e:
                 is_found = self.find_and_plot_maximas()
@@ -509,48 +516,13 @@ class AnalysisPage(tk.Frame):
                 if is_found == -1:
                     messagebox.showerror(f"Failed to export peaks\n")
                     return
-            if rfile and rfile.peak_wavelengths is not None:
-                filename = f"{rfile.plain_file_name}_peaks.csv"
-                export_path = os.path.join(folder_path, filename)
-                base, ext = os.path.splitext(filename)
-                i = 1
-                while os.path.exists(export_path):
-                    export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
-                    i += 1
-
-                if export_path:
-                    try:
-                        peak_data = {
-                            'wavelength': rfile.peak_wavelengths,
-                            'intensity_linear': rfile.peak_values_linear,
-                            'intensity_logarithmic': rfile.peak_values_log
-                        }
-                        df_peaks = pd.DataFrame(peak_data)
-                        sw = getattr(rfile, 'spectral_width', None)
-                        try:
-                            sw_value = float(sw) if sw is not None else float('nan')
-                        except Exception:
-                            sw_value = float('nan')
-                        # write a small header block (title, blank line, spectral width),
-                        # then write the peaks table so spectral width appears on the 3rd row
-                        try:
-                            sw_str = 'N/A' if (sw_value is None or (isinstance(sw_value, float) and np.isnan(sw_value))) else f"{sw_value}"
-                            with open(export_path, 'w', newline='', encoding='utf-8') as f:
-                                f.write(f"{rfile.plain_file_name}\n")
-                                f.write("\n")
-                                f.write(f"Spectral width: {sw_str}\n")
-                                f.write("\n")
-                                df_peaks.to_csv(f, index=False)
-                            messagebox.showinfo("Success", f"Peaks exported to {export_path}")
-                        except Exception as e:
-                            messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
-                    except Exception as e:
-                        messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
-            else:
-                messagebox.showwarning("No Peaks", "No peaks found to export. Please find maximas first.")
-
+            message = rfile.save_peaks_to_csv(folder_path)
+            self.show_message(message)
 
     def clear_maximas(self):
+        """
+        Helper function for clearing maximas.
+        """
         ps = getattr(self, "peak_scatter", None)
         if not ps:
             return
@@ -586,36 +558,71 @@ class AnalysisPage(tk.Frame):
             pass
 
     def run_interpolation(self):
-            rfile = self.controller.shared_data["rfile"]
+        """
+        Function for performing interpolation
+        """
+        rfile = self.controller.shared_data["rfile"]
+        if not rfile:
+            messagebox.showwarning("No Data", "Please load a file first.")
+            return
+        
+        try:
+            step = float(self.step_input.get())
 
-            if not rfile:
-                messagebox.showwarning("No Data", "Please load a file first.")
-                return
+            if isinstance(rfile, (list, tuple)):
+                for rf in rfile:
+                    rf.interpolation(step)
+            else:
+                rfile.interpolation(step)
             
-            try:
-                step = float(self.step_input.get())
+            self.clear_maximas()
+            self.update_plot_view()
+            messagebox.showinfo("Succes", f"Resampled with step: {step} nm")
+        
+        except ValueError:
+            messagebox.showerror("Error", "Invalid step size. Please enter a number.")
+        except Exception as e:
+            messagebox.showerror("Error", f"Interpolation failed: {e}")
 
-                if isinstance(rfile, (list, tuple)):
-                    for rf in rfile:
-                        rf.interpolation(step)
-                else:
-                    rfile.interpolation(step)
-                
-                self.clear_maximas()
-                self.update_plot_view()
-                print(f"Resampled with step: {step} nm")
-                        
-            except ValueError:
-                messagebox.showerror("Error", "Invalid step size. Please enter a number.")
-            except Exception as e:
-                messagebox.showerror("Error", f"Interpolation failed: {e}")
+    def save_interpolation(self):
+        """
+        Function to save the interpolated spectra in csv file.
+        """
+        rfile = self.controller.shared_data["rfile"]
+        if not rfile:
+            messagebox.showwarning("No Data", "Please load a file first.")
+            return
+        
+        folder_path = filedialog.askdirectory(title="Select a folder")
+        if not folder_path:
+            messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
+            return
+        
+        if isinstance(rfile, (list, tuple)):
+            for rf in rfile:
+                message = rf.save_interpolated_to_csv(folder_path)
+                self.show_message(message)
+        else:
+            message = rfile.save_interpolated_to_csv(folder_path)
+            self.show_message(message)
 
-                
+    def show_message(self, message):
+        """
+        Helper function for showing message box.
+        Input: message -- list with three elements [type of message, main information, description]
+        """
+        if message[0] == "i":
+            messagebox.showinfo(message[1], message[2])
+        elif message[0] == "e":
+            messagebox.showerror(message[1], message[2])
+        else:
+            messagebox.showwarning(message[1], message[2])
+    
     def _set_selection_mode(self, active: bool):
         """Enable/disable controls during interactive selection."""
         self.selection_active = bool(active)
         state = tk.DISABLED if active else tk.NORMAL
-        for btn_name in ("btn_find_maximas", "btn_export_maximas", "btn_export_plots", "btn_back_home", "btn_mode_density", "btn_resample_plot"):
+        for btn_name in ("btn_find_maximas", "btn_export_maximas", "btn_export_plots", "btn_back_home", "btn_mode_density", "btn_resample_plot", "btn_save_interpolated"):
             btn = getattr(self, btn_name, None)
             if btn is not None:
                 try:
@@ -623,9 +630,8 @@ class AnalysisPage(tk.Frame):
                 except Exception:
                     pass
 
-
     def _set_density_plot_mode(self, active: bool):
-        """Enable/disable controls during interactive selection."""
+        """Enable/disable controls during displaying density plot."""
         self.display_density = bool(active)
         state = tk.DISABLED if active else tk.NORMAL
         for btn_name in ("btn_find_maximas", "btn_back_home", "btn_mode_density", "btn_resample_plot"):
@@ -636,26 +642,33 @@ class AnalysisPage(tk.Frame):
                 except Exception:
                     pass
 
-
     def plot_mode_density(self):
+        """
+        Function to plot mode density.
+        """
         rfile = self.controller.shared_data["rfile"]
-
+        if not rfile:
+            messagebox.showerror("Error", "No data loaded. Nothing to export.")
+            return
+        # Ensure peaks are available
         if isinstance(rfile, (list, tuple)):
-            if not any(hasattr(rf, "peak_wavelengths") for rf in rfile):
+            if any(getattr(rf, "peak_wavelengths", None) is None for rf in rfile):
                 messagebox.showwarning("No Peaks", "No peaks found in one or more files. Please find maximas first.")
                 return
         else:
-            if not hasattr(rfile, "peak_wavelengths"):
+            if getattr(rfile, "peak_wavelengths", None) is None:
                 messagebox.showwarning("No Peaks", "No peaks found. Please find maximas first.")
                 return
-        
+            
+        # Enter mode density plotting mode
         self._set_density_plot_mode(True)
+
+        # Prompt for step size
         dialog = tk.Toplevel(self)
         dialog.title("Mode Density Settings")
         dialog.geometry("300x150")
         dialog.transient(self)
         dialog.grab_set()
-
         tk.Label(dialog, text="Step Δλ [nm]:").pack(pady=5)
 
         step_var = tk.DoubleVar(value=0.5)
@@ -664,6 +677,7 @@ class AnalysisPage(tk.Frame):
         step_entry.focus_set()
 
         def validate_and_plot():
+            # Validate step size
             try:
                 step = step_var.get()
                 if step <= 0:
@@ -675,12 +689,13 @@ class AnalysisPage(tk.Frame):
             dialog.destroy()
             self.ax.clear()
 
+            # Plot mode density for each file selected
             if isinstance(rfile, (list, tuple)):
                 files = rfile if isinstance(rfile, (list, tuple)) else [rfile]
                 handles = []
                 labels = []
                 for i, rf in enumerate(files):
-                    offset = i * 0.02  
+                    offset = i * 0.02  # Vertical offset for clarity
                     wmin = rf.peak_range_min
                     wmax = rf.peak_range_max
 
@@ -689,6 +704,8 @@ class AnalysisPage(tk.Frame):
                                                                 step=step)
                     line, = self.ax.step(bin_centers, counts + offset, where="mid")
                     sw = getattr(rf, 'spectral_width', None)
+
+                    # Build legend label with spectral width
                     if sw is None or (isinstance(sw, float) and np.isnan(sw)):
                         sw_txt = 'N/A'
                     else:
@@ -699,6 +716,8 @@ class AnalysisPage(tk.Frame):
                     label = f"{rf.file_name}\n (Spectral width: {sw_txt})"
                     handles.append(line)
                     labels.append(label)
+                
+                # Set labels and title
                 self.ax.set_xlabel("Wavelength [nm]")
                 self.ax.set_ylabel("Mode Density [counts] (offset for clarity)")
                 self.ax.set_title("Mode Density Plot")
@@ -714,6 +733,8 @@ class AnalysisPage(tk.Frame):
                 self.ax.set_yticks(range(0, max_count + 1))
 
                 self.canvas.draw()
+                
+            # Single file case
             else:
                 wmin = rfile.peak_range_min
                 wmax = rfile.peak_range_max
@@ -727,12 +748,68 @@ class AnalysisPage(tk.Frame):
                 self.ax.set_title(f"Mode Density")
                 self.ax.grid(True)
                 self.ax.legend()
+
                 max_count = max(counts)
                 self.ax.set_yticks(range(0, max_count + 1))
 
                 self.canvas.draw()
         tk.Button(dialog, text="OK", width=10, command=validate_and_plot).pack(pady=15)
 
+    def check_mode_density_plotted(self) -> bool:
+        """
+        Helper function for veryfying if mode density is plotted.
+        :rtype: bool
+        """
+        # check if mode density data is available
+        rfile = self.controller.shared_data["rfile"]
+        if not rfile:
+            messagebox.showwarning("No Data", "Please load a file first.")
+            return
+        if isinstance(rfile, (list, tuple)):
+            for rf in rfile:
+                if getattr(rf, "counts", None) is None:
+                    return False
+            return True
+        else:
+             if getattr(rfile, "counts", None) is None:
+                return False
+             return True
+
+    def export_mode_density(self):
+        """
+        Function for exporting mode densities to csv file.
+        """
+        # wait until mode density is plotted
+        if self.check_mode_density_plotted() is False:
+            messagebox.showwarning("Not in Mode Density Mode", "Please plot mode density first.")
+            return
+        # export directory
+        rfile = self.controller.shared_data["rfile"]
+        if not rfile:
+            messagebox.showwarning("No Data", "Please load a file first.")
+            return
+        
+        folder_path = filedialog.askdirectory(title="Select a folder")
+        if not folder_path:
+            messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
+            return
+        
+        # export multiple mode density data
+        if isinstance(rfile, (list, tuple)):
+            for rf in rfile:
+                if getattr(rf, "counts", None) is None:
+                    messagebox.showwarning("No Mode Density Data", f"No mode density data found for {rf.file_name}. Please plot mode density first.")
+                    return
+                message = rf.save_mode_density_to_csv(folder_path)
+                self.show_message(message)
+        # export single mode density data
+        else:
+            if getattr(rfile, "counts", None) is None:
+                messagebox.showwarning("No Mode Density Data", f"No mode density data found for {rfile.file_name}. Please plot mode density first.")
+                return
+            message = rfile.save_mode_density_to_csv(folder_path)
+            self.show_message(message)
+             
     def _on_scroll(self, event):
         """Zoom in/out around the mouse pointer for the embedded axes."""
         ax = event.inaxes
