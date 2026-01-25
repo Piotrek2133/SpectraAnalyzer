@@ -56,7 +56,6 @@ class RFile():
             return  # unknown type, skip
         file_type = match_type.group(1)
 
-
         # Get fixed-length laser name
         length = LASER_NAME_LENGTHS.get(file_type)
         if length:
@@ -106,7 +105,6 @@ class RFile():
         if series_match:
             self.series_of_measurements = series_match.group(1)
 
-
         # try reading with pandas using several common separators
         df = None
         read_attempts = []
@@ -117,10 +115,11 @@ class RFile():
         elif self.file_name[0] in ['J', 'S']:
             name_clean = self.file_name.rstrip('_')
             parts = name_clean.split('_')
-            if parts[-1] == 'int.txt':
-                skip_rows = 0
-            else:
-                skip_rows = 35  # Python is 0-indexed, so row 36 → index 35
+            # if parts[-1] == 'int.txt':
+            #     skip_rows = 0
+            # else:
+            #     skip_rows = 35  # Python is 0-indexed, so row 36 → index 35
+            skip_rows = 35  # Python is 0-indexed, so row 36 → index 35
         else:
             skip_rows = 0
 
@@ -142,7 +141,6 @@ class RFile():
 
         if df is None:
             raise ValueError("Could not parse file. Attempts: " + " | ".join(read_attempts))
-
 
         # Normalize column names (optional, for consistency)
         df.columns = ['wavelength', 'intensity']
@@ -180,8 +178,15 @@ class RFile():
         # print(f"\nData from file: {self.file_name}")
         # print(self.data_db.head(10))
 
-
     def plot_linear(self, ax=None, color=None, label=None, clear=True):
+        """
+        Function for creating linear plot.
+        
+        :param ax: 
+        :param color: 
+        :param label: 
+        :param clear: 
+        """
         self.is_log = False
         unit = "Db"
         if ax is None:
@@ -216,8 +221,15 @@ class RFile():
         # Set shared maximas and mode density variables to none
         self.clear_maximas()
 
-
     def plot_logarithmic(self, ax=None, color=None, label=None, clear=True):
+        """
+        Function for creating logarithmic plot.
+        
+        :param ax: 
+        :param color: 
+        :param label: 
+        :param clear: 
+        """
         unit = "log Db"
         self.is_log = True
         if ax is None:
@@ -251,7 +263,6 @@ class RFile():
         # Set shared maximas and mode density variables to none
         self.clear_maximas()
 
-
     def clear_maximas(self):
         """
         Helper function to clear found maximas and mode densities.
@@ -269,11 +280,21 @@ class RFile():
         self.counts = None
 
     def __repr__(self):
+        """
+        Funcrion for displaying informations about the current instance of class.
+        """
         return (f"RFile(laser_name={self.laser_name}, "
                 f"current={self.current}, temperature={self.temperature}, "
                 f"series={self.series_of_measurements}, ext={self.ext})")
     
     def find_maximas(self, wmin=None, wmax=None, threshold=None):
+        """
+        Function for finding the maximas.
+        
+        :param float wmin: left bound
+        :param float wmax: right bound
+        :param float threshold: minimum height
+        """
         # Assign variables for easier access later
         values = self.data_db['intensity'].values
         indices = np.arange(len(values))
@@ -313,7 +334,14 @@ class RFile():
         self.peak_range_max = wmax
 
     def compute_mode_density(self, wmin, wmax, step):
-
+        """
+        Function for computing mode density.
+        
+        :param float wmin: left bound
+        :param float wmax: right bound
+        :param float step: width of the bars
+        :return: center of created bins and counts for each bin
+        """
         if not hasattr(self, 'peak_wavelengths'):
             raise ValueError("Peaks not found. Call find_maximas() first.")
 
@@ -325,8 +353,15 @@ class RFile():
         self.bin_centers = bin_centers
 
         return bin_centers, counts
-    
+
     def save_mode_density_to_csv(self, folder_path):
+        """
+        Function for saving mode density to csv.
+        
+        :param string folder_path: path to the output folder
+        :return: message to be displayed
+        :rtype: array
+        """
         filename = f"{self.plain_file_name}_mode_density.csv"
         export_path = os.path.join(folder_path, filename)
         base, ext = os.path.splitext(filename)
@@ -336,8 +371,6 @@ class RFile():
             i += 1
 
         if export_path:                
-            # write a small header block (title, blank line, information, blank line, step, blank line),
-            # then write the peaks table so spectral width appears on the 3rd row
             try:
                 density_data = {
                     'bin_left_bound_wavelength': self.edges[:-1],
@@ -353,7 +386,7 @@ class RFile():
                 sw_str = "N/A" if np.isnan(sw_value) else f"{sw_value}"
                 step_str = "Original step" if np.isnan(step_value) else f"{step_value}"
 
-                # write a small header block (title, blank line, spectral width, blank line, step, blank line),
+                # write a small header block (commented) (title (name of the input file), spectral width, interpolation step)
                 try:
                     with open(export_path, 'w', newline='', encoding='utf-8') as f:
                         f.write(f"# {self.plain_file_name}\n")
@@ -369,11 +402,10 @@ class RFile():
         else:
             return ["w", "No Path", "No export path defined."]
         
-        
     def interpolation(self, step =0.004): 
         """
         Function for performing interpolation
-        Input: step -- new step for the interpolation
+        :param float step: new step for the interpolation
         """  
         if not hasattr(self, 'data_db'):
             raise RuntimeError("No data loaded. Call read_file() first.")
@@ -406,11 +438,14 @@ class RFile():
 
         self.clear_maximas()
 
-        # print(f"Interpolation complete. New data points: {len(self.data_db)}")
-
-
     def save_interpolated_to_csv(self, folder_path = None):
-
+        """
+        Function for saving interpolated values to csv.
+        
+        :param string folder_path: path to the output folder
+        :return: message to be displayed
+        :rtype: array
+        """
         filename = f"{self.plain_file_name}_int.csv"
         export_path = os.path.join(folder_path, filename)
         base, ext = os.path.splitext(filename)
@@ -422,12 +457,10 @@ class RFile():
         df_copy = self.data_db.drop(columns=["intensity"])
 
         if export_path:                
-            # write a small header block (title, blank line, information, blank line, step, blank line),
-            # then write the peaks table so spectral width appears on the 3rd row
+            # write a small header block (commented) (title (name of the input file), information, interpolation step)
             try:
                 step_value = self.to_float_or_nan(self.step)
                 step_str = "Original step" if np.isnan(step_value) else f"{step_value}"
-                # write header: first line is plain file name, third line contains spectral width
                 with open(export_path, 'w', newline='', encoding='utf-8') as f:
                     f.write(f"# {self.plain_file_name}\n")
                     f.write("# Interpolated spectrum\n")
@@ -444,19 +477,22 @@ class RFile():
         else:
             return ["w", "No Path", "No export path defined."]
 
-
     def to_float_or_nan(self, value):
+        """
+        Helper function to return float.
+        """
         try:
             return float(value)
         except Exception:
             return float('nan')
 
-
     def save_peaks_to_csv(self, folder_path):
         """
         Saves maximas to csv file
-        Input: folder_path -- output directory
-        Returns: Message to be displayed
+        
+        :param string folder_path: output directory
+        :return: Message to be displayed
+        :rtype: array
         """
         if self.peak_wavelengths is not None:
             # build a safe path and if the file exists, add a numeric suffix
@@ -483,7 +519,7 @@ class RFile():
                     sw_str = "N/A" if np.isnan(sw_value) else f"{sw_value}"
                     step_str = "Original step" if np.isnan(step_value) else f"{step_value}"
 
-                    # write a small header block (title, blank line, spectral width, blank line, step, blank line),
+                    # write a small header block (commented) (title (name of the input file), spectral width, interpolation step)
                     try:
                         with open(export_path, 'w', newline='', encoding='utf-8') as f:
                             f.write(f"# {self.plain_file_name}\n")
@@ -501,18 +537,8 @@ class RFile():
 
 
 if __name__ == "__main__":
-    # example_run.py
-    # file_path = r"file_path"
-    # C:\Users\Piotr\Desktop\Studia\PDP\Data\big apertures\big apertures\T1_HP1_00_20C_2.0mA_final.txt
-    #file_path = r"C:\Users\Piotr\Desktop\Studia\PDP\Data\LightMachinery\LightMachinery\N1037_UC02_A58_25C_1.5mA.csv"
-    # C:\Users\Piotr\Desktop\Studia\PDP\Data\BEC\BEC\SPEC_CURR_J1_HC_A32_UC10__20.0C_0.16
-    # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0
-    # Data/BEC/BEC/SPEC_CURR_J1_HC_A32_UC10__20.0C_0.2
     file_path = r"C:\Users\matri\OneDrive\Pulpit\Marta\Studia\Programming\DATA\BEC\SPEC_CURR_J1_HC_A32_UC10__20.0C_1.1"
     rf = RFile(file_path)
     rf.read_file()          # read and parse file + filename metadata
     print(rf.plain_file_name)
-    #rf.log_scale()         # Enable logarithmic scale for plotting
-    #print(rf)               # show parsed metadata
-    #rf.plot_data()          # display the plot
     rf.interpolation()

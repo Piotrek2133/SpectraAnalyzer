@@ -9,6 +9,9 @@ import os
 import pandas as pd
 
 class SpectraAnalyzerGUI(tk.Tk):
+    """
+    Main class of the application.
+    """
     def __init__(self):
         super().__init__()
         self.protocol("WM_DELETE_WINDOW", self.close_all)
@@ -55,6 +58,9 @@ class SpectraAnalyzerGUI(tk.Tk):
 
 
 class StartPage(tk.Frame):
+    """
+    Start page of the application. Displays buttons for loading the file.
+    """
     def __init__(self, parent, controller):
         super().__init__(parent)
         self.controller = controller
@@ -99,16 +105,26 @@ class StartPage(tk.Frame):
         self.status_lbl.pack(side="bottom", pady=20)
 
     def open_analysis(self):
+        """
+        Function for moving to analysis page.
+        """
         # ensure the current log-scale state is available to AnalysisPage
         self.controller.shared_data["is_log_scale"] = self.is_log_scale
         self.controller.show_frame(AnalysisPage)
 
     def style_button(self, button):
+        """
+        Function for defining the style of the button.
+        input: button
+        """
         button.configure(bg="white", fg="black", font=self.controller.style_config["font_btn"])
         button.bind("<Enter>", lambda e: button.config(bg="lightgrey"))
         button.bind("<Leave>", lambda e: button.config(bg="white"))
 
     def toggle_scale(self):
+        """
+        Functoin for setting the log scale on or off.
+        """
         self.is_log_scale = not self.is_log_scale
         if self.is_log_scale:
             self.toggle_btn.config(text="Logarithmic scale ON", bg="lightgreen", relief="sunken")
@@ -116,6 +132,9 @@ class StartPage(tk.Frame):
             self.toggle_btn.config(text="Logarithmic scale OFF", bg="white", relief="raised")
 
     def choose_file(self):
+        """
+        Function for choosing the file(s) to be loaded.
+        """
         paths = filedialog.askopenfilenames(title="Select file(s)")
         if paths:
             processors = []
@@ -142,6 +161,9 @@ class StartPage(tk.Frame):
 
 
 class AnalysisPage(tk.Frame):
+    """
+    Analysis page of the application.
+    """
     def __init__(self, parent, controller):
         super().__init__(parent)
         self.controller = controller
@@ -168,34 +190,33 @@ class AnalysisPage(tk.Frame):
         content_frame = tk.Frame(self, bg=style["bg_color"])
         content_frame.pack(fill="both", expand = True, padx=10, pady=10)
 
-        ctrl_frame = tk.Frame(content_frame, width=100, bg=style["bg_color"])
+        ctrl_frame = tk.Frame(content_frame, width=150, bg=style["bg_color"])
         ctrl_frame.pack(side="left", fill="y", padx=(0,10))
         ctrl_frame.pack_propagate(False)
 
         # keep references so we can disable/enable while waiting for user clicks
-        self.btn_find_maximas = tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width = 16)
+        self.btn_find_maximas = tk.Button(ctrl_frame, text="Find Maximas", command=self.find_and_plot_maximas, width = 21)
         self.btn_find_maximas.pack(pady=(20,5))
-        self.btn_export_maximas = tk.Button(ctrl_frame, text="Export Maximas", command=self.export_peaks, width = 16)
+        self.btn_export_maximas = tk.Button(ctrl_frame, text="Export Maximas", command=self.export_peaks, width = 21)
         self.btn_export_maximas.pack(pady=5)
-        self.btn_export_plots = tk.Button(ctrl_frame, text="Export Plots", command=self.export_plots, width = 16)
+        self.btn_export_plots = tk.Button(ctrl_frame, text="Export Plots", command=self.export_plots, width = 21)
         self.btn_export_plots.pack(pady=5)
 
-
-        self.btn_mode_density = tk.Button(ctrl_frame, text="Mode Density", command=self.plot_mode_density, width = 16)
+        self.btn_mode_density = tk.Button(ctrl_frame, text="Mode Density", command=self.plot_mode_density, width = 21)
         self.btn_mode_density.pack(pady=5)
 
-        self.btn_export_density = tk.Button(ctrl_frame, text="Export Mode Density", command=self.export_mode_density, width = 16)
+        self.btn_export_density = tk.Button(ctrl_frame, text="Export Mode Density", command=self.export_mode_density, width = 21)
         self.btn_export_density.pack(pady=5)
         
         tk.Label(ctrl_frame, text="Step size (nm)", font=style["font_btn"], bg=style["bg_color"], fg="white").pack(pady=(20,5))
         self.step_var = tk.DoubleVar(value=0.004)
         self.step_input = tk.Spinbox(ctrl_frame, from_=0.001, to=10.0, increment=0.001, 
-                                     textvariable=self.step_var, width=10)
+                         textvariable=self.step_var, width=10)
         self.step_input.pack()
-        self.btn_resample_plot = tk.Button(ctrl_frame, text="Resample & Plot", command=self.run_interpolation)
+        self.btn_resample_plot = tk.Button(ctrl_frame, text="Resample & Plot", command=self.run_interpolation, width=21)
         self.btn_resample_plot.pack(pady=10)
 
-        self.btn_save_interpolated = tk.Button(ctrl_frame, text="Save resampled", command=self.save_interpolation, width = 16)
+        self.btn_save_interpolated = tk.Button(ctrl_frame, text="Save resampled", command=self.save_interpolation, width = 21)
         self.btn_save_interpolated.pack(pady=10)
 
         # flag used to indicate a selection operation is in progress
@@ -216,8 +237,10 @@ class AnalysisPage(tk.Frame):
 
         self.canvas.mpl_connect('scroll_event', self._on_scroll)
         
-
     def update_plot_view(self):
+        """
+        Function for updating the plot display.
+        """
         if self.display_density:
             self._set_density_plot_mode(False)
         rfile = self.controller.shared_data["rfile"]
@@ -232,8 +255,10 @@ class AnalysisPage(tk.Frame):
             self.ax.text(0.5, 0.5, "No File Loaded", ha='center', va='center')
             self.canvas.draw()
 
-
     def show_linear(self):
+        """
+        Function for displaying linear plot.
+        """
         if self.display_density:
             self._set_density_plot_mode(False)
         self.clear_maximas()
@@ -251,8 +276,10 @@ class AnalysisPage(tk.Frame):
                 rfile.plot_linear(ax=self.ax)
         self.canvas.draw()
 
-
     def show_log(self):
+        """
+        Function for displaying logaritmic plot.
+        """
         if self.display_density:
             self._set_density_plot_mode(False)
         self.clear_maximas()
@@ -270,10 +297,11 @@ class AnalysisPage(tk.Frame):
                 rfile.plot_logarithmic(ax=self.ax)
         self.canvas.draw()
 
-
     def find_and_plot_maximas(self):
+        """
+        Function for finding and plotting maximas.
+        """
         rfile = self.controller.shared_data["rfile"]
-        # reds = plt.cm.Reds(np.linspace(0.3, 1, 10))
         if not rfile:
             return -1
 
@@ -366,8 +394,11 @@ class AnalysisPage(tk.Frame):
             # always re-enable controls
             self._set_selection_mode(False)
 
-
     def peak_scatter_is_empty(self) -> bool:
+        """
+        Helper function informing if maximas were not found.
+        :rtype: bool
+        """
         if getattr(self, "peak_scatter", None) is None:
             return True
         ps = self.peak_scatter
@@ -384,6 +415,9 @@ class AnalysisPage(tk.Frame):
         return False
         
     def export_plots(self):
+        """
+        Function for saving plots to png.
+        """
         if getattr(self, 'selection_active', False):
             messagebox.showinfo(
                 "Busy",
@@ -429,7 +463,6 @@ class AnalysisPage(tk.Frame):
             messagebox.showinfo("Success", f"Plot exported to:\n{export_path}")
         except Exception as e:
             messagebox.showerror("Error", f"Failed to export plot:\n{e}")
-
 
     def export_peaks(self):
         """
@@ -485,7 +518,6 @@ class AnalysisPage(tk.Frame):
             message = rfile.save_peaks_to_csv(folder_path)
             self.show_message(message)
 
-
     def clear_maximas(self):
         """
         Helper function for clearing maximas.
@@ -524,7 +556,6 @@ class AnalysisPage(tk.Frame):
         except Exception:
             pass
 
-
     def run_interpolation(self):
         """
         Function for performing interpolation
@@ -545,13 +576,12 @@ class AnalysisPage(tk.Frame):
             
             self.clear_maximas()
             self.update_plot_view()
-            # print(f"Resampled with step: {step} nm")
+            messagebox.showinfo("Succes", f"Resampled with step: {step} nm")
         
         except ValueError:
             messagebox.showerror("Error", "Invalid step size. Please enter a number.")
         except Exception as e:
             messagebox.showerror("Error", f"Interpolation failed: {e}")
-
 
     def save_interpolation(self):
         """
@@ -575,7 +605,6 @@ class AnalysisPage(tk.Frame):
             message = rfile.save_interpolated_to_csv(folder_path)
             self.show_message(message)
 
-
     def show_message(self, message):
         """
         Helper function for showing message box.
@@ -587,8 +616,7 @@ class AnalysisPage(tk.Frame):
             messagebox.showerror(message[1], message[2])
         else:
             messagebox.showwarning(message[1], message[2])
-
-                
+    
     def _set_selection_mode(self, active: bool):
         """Enable/disable controls during interactive selection."""
         self.selection_active = bool(active)
@@ -601,7 +629,6 @@ class AnalysisPage(tk.Frame):
                 except Exception:
                     pass
 
-
     def _set_density_plot_mode(self, active: bool):
         """Enable/disable controls during displaying density plot."""
         self.display_density = bool(active)
@@ -613,7 +640,6 @@ class AnalysisPage(tk.Frame):
                     btn.config(state=state)
                 except Exception:
                     pass
-
 
     def plot_mode_density(self):
         """
@@ -722,15 +748,17 @@ class AnalysisPage(tk.Frame):
                 self.ax.grid(True)
                 self.ax.legend()
 
-                
                 max_count = max(counts)
                 self.ax.set_yticks(range(0, max_count + 1))
-
 
                 self.canvas.draw()
         tk.Button(dialog, text="OK", width=10, command=validate_and_plot).pack(pady=15)
 
     def check_mode_density_plotted(self) -> bool:
+        """
+        Helper function for veryfying if mode density is plotted.
+        :rtype: bool
+        """
         # check if mode density data is available
         rfile = self.controller.shared_data["rfile"]
         if not rfile:
@@ -747,6 +775,9 @@ class AnalysisPage(tk.Frame):
              return True
 
     def export_mode_density(self):
+        """
+        Function for exporting mode densities to csv file.
+        """
         # wait until mode density is plotted
         if self.check_mode_density_plotted() is False:
             messagebox.showwarning("Not in Mode Density Mode", "Please plot mode density first.")
@@ -777,8 +808,7 @@ class AnalysisPage(tk.Frame):
                 return
             message = rfile.save_mode_density_to_csv(folder_path)
             self.show_message(message)
-            
-        
+             
     def _on_scroll(self, event):
         """Zoom in/out around the mouse pointer for the embedded axes."""
         ax = event.inaxes
