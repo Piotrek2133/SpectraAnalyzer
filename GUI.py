@@ -303,6 +303,7 @@ class AnalysisPage(tk.Frame):
         """
         rfile = self.controller.shared_data["rfile"]
         if not rfile:
+            messagebox.showerror("Error", "No data loaded. Nothing to export.")
             return -1
 
         # avoid re-entry: if a selection is active, inform the user
