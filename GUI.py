@@ -194,6 +194,10 @@ class AnalysisPage(tk.Frame):
         self.step_input.pack()
         self.btn_resample_plot = tk.Button(ctrl_frame, text="Resample & Plot", command=self.run_interpolation)
         self.btn_resample_plot.pack(pady=10)
+
+        self.btn_save_interpolated = tk.Button(ctrl_frame, text="Save resampled", command=self.save_interpolation, width = 16)
+        self.btn_save_interpolated.pack(pady=10)
+
         # flag used to indicate a selection operation is in progress
         self.selection_active = False
         self.display_density = False
@@ -364,7 +368,7 @@ class AnalysisPage(tk.Frame):
 
 
     def peak_scatter_is_empty(self) -> bool:
-        if not hasattr(self, "peak_scatter"):
+        if getattr(self, "peak_scatter", None) is None:
             return True
         ps = self.peak_scatter
         # list/tuple: empty if no elements
@@ -387,27 +391,23 @@ class AnalysisPage(tk.Frame):
             )
             return
 
-        # export directory
-        export_dir = os.path.join(os.getcwd(), "plots")
-
-        # ensure directory exists, else create it
-        try:
-            os.makedirs(export_dir, exist_ok=True)
-        except Exception as e:
-            messagebox.showerror("Error", f"Failed to create export directory:\n{e}")
-            return
-
         # get reference file for naming
         rfile = self.controller.shared_data.get("rfile")
         if not rfile:
             messagebox.showerror("Error", "No data loaded. Nothing to export.")
             return
 
+        # export directory
+        export_dir = filedialog.askdirectory(title="Select a folder")
+        if not export_dir:
+            messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
+            return
+
         # base filename
         try:
             base_name = rfile.plain_file_name
         except AttributeError:
-            base_name = "plot"
+            base_name = "combined"
 
         filename = f"{base_name}_plot.png"
         export_path = os.path.join(export_dir, filename)
@@ -430,17 +430,26 @@ class AnalysisPage(tk.Frame):
         except Exception as e:
             messagebox.showerror("Error", f"Failed to export plot:\n{e}")
 
+
     def export_peaks(self):
+        """
+        Function for exporting maximas to csv.
+        """
         # don't start export while interactive selection is active
         if getattr(self, 'selection_active', False):
             messagebox.showinfo("Busy", "A selection is in progress. Please finish or cancel it before exporting.")
             return
 
         rfile = self.controller.shared_data["rfile"]
+        if not rfile:
+            messagebox.showerror("Error", "No data loaded. Nothing to export.")
+            return
+        
         folder_path = filedialog.askdirectory(title="Select a folder")
         if not folder_path:
             messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
             return
+        
         p_s_e = self.peak_scatter_is_empty()
         if isinstance(rfile, (list, tuple)):
             if p_s_e:
@@ -457,48 +466,9 @@ class AnalysisPage(tk.Frame):
                     if is_found == -1:
                         messagebox.showerror(f"Failed to export peaks\n")
                         return
-                if rf and rf.peak_wavelengths is not None:
-                    # build a safe path and if the file exists, add a numeric suffix
-                    filename = f"{rf.plain_file_name}_peaks.csv"
-                    export_path = os.path.join(folder_path, filename)
-                    base, ext = os.path.splitext(filename)
-                    i = 1
-                    while os.path.exists(export_path):
-                        export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
-                        i += 1
-
-                    if export_path:
-                        try:
-                            peak_data = {
-                                'wavelength': rf.peak_wavelengths,
-                                'intensity_linear': rf.peak_values_linear,
-                                'intensity_logarithmic': rf.peak_values_log
-                            }
-                            df_peaks = pd.DataFrame(peak_data)
-                            # compute numeric spectral width (NaN if missing)
-                            sw = getattr(rf, 'spectral_width', None)
-                            try:
-                                sw_value = float(sw) if sw is not None else float('nan')
-                            except Exception:
-                                sw_value = float('nan')
-                            # write a small header block (title, blank line, spectral width),
-                            # then write the peaks table so spectral width appears on the 3rd row
-                            try:
-                                sw_str = 'N/A' if (sw_value is None or (isinstance(sw_value, float) and np.isnan(sw_value))) else f"{sw_value}"
-                                # write header: first line is plain file name, third line contains spectral width
-                                with open(export_path, 'w', newline='', encoding='utf-8') as f:
-                                    f.write(f"{rf.plain_file_name}\n")
-                                    f.write("\n")
-                                    f.write(f"Spectral width: {sw_str}\n")
-                                    f.write("\n")
-                                    df_peaks.to_csv(f, index=False)
-                                messagebox.showinfo("Success", f"Peaks exported to {export_path}")
-                            except Exception as e:
-                                messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
-                        except Exception as e:
-                            messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
-                else:
-                    messagebox.showwarning("No Peaks", "No peaks found to export. Please find maximas first.")
+                    
+                message = rf.save_peaks_to_csv(folder_path)
+                self.show_message(message)
         else:
             if p_s_e:
                 is_found = self.find_and_plot_maximas()
@@ -512,48 +482,14 @@ class AnalysisPage(tk.Frame):
                 if is_found == -1:
                     messagebox.showerror(f"Failed to export peaks\n")
                     return
-            if rfile and rfile.peak_wavelengths is not None:
-                filename = f"{rfile.plain_file_name}_peaks.csv"
-                export_path = os.path.join(folder_path, filename)
-                base, ext = os.path.splitext(filename)
-                i = 1
-                while os.path.exists(export_path):
-                    export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
-                    i += 1
-
-                if export_path:
-                    try:
-                        peak_data = {
-                            'wavelength': rfile.peak_wavelengths,
-                            'intensity_linear': rfile.peak_values_linear,
-                            'intensity_logarithmic': rfile.peak_values_log
-                        }
-                        df_peaks = pd.DataFrame(peak_data)
-                        sw = getattr(rfile, 'spectral_width', None)
-                        try:
-                            sw_value = float(sw) if sw is not None else float('nan')
-                        except Exception:
-                            sw_value = float('nan')
-                        # write a small header block (title, blank line, spectral width),
-                        # then write the peaks table so spectral width appears on the 3rd row
-                        try:
-                            sw_str = 'N/A' if (sw_value is None or (isinstance(sw_value, float) and np.isnan(sw_value))) else f"{sw_value}"
-                            with open(export_path, 'w', newline='', encoding='utf-8') as f:
-                                f.write(f"{rfile.plain_file_name}\n")
-                                f.write("\n")
-                                f.write(f"Spectral width: {sw_str}\n")
-                                f.write("\n")
-                                df_peaks.to_csv(f, index=False)
-                            messagebox.showinfo("Success", f"Peaks exported to {export_path}")
-                        except Exception as e:
-                            messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
-                    except Exception as e:
-                        messagebox.showerror("Error", f"Failed to export peaks:\n{e}")
-            else:
-                messagebox.showwarning("No Peaks", "No peaks found to export. Please find maximas first.")
+            message = rfile.save_peaks_to_csv(folder_path)
+            self.show_message(message)
 
 
     def clear_maximas(self):
+        """
+        Helper function for clearing maximas.
+        """
         ps = getattr(self, "peak_scatter", None)
         if not ps:
             return
@@ -588,41 +524,76 @@ class AnalysisPage(tk.Frame):
         except Exception:
             pass
 
+
     def run_interpolation(self):
-            rfile = self.controller.shared_data["rfile"]
+        """
+        Function for performing interpolation
+        """
+        rfile = self.controller.shared_data["rfile"]
+        if not rfile:
+            messagebox.showwarning("No Data", "Please load a file first.")
+            return
+        
+        try:
+            step = float(self.step_input.get())
 
-            if not rfile:
-                messagebox.showwarning("No Data", "Please load a file first.")
-                return
-            folder_path = filedialog.askdirectory(title="Select a folder")
-            if not folder_path:
-                messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
-                return
+            if isinstance(rfile, (list, tuple)):
+                for rf in rfile:
+                    rf.interpolation(step)
+            else:
+                rfile.interpolation(step)
             
-            try:
-                step = float(self.step_input.get())
+            self.clear_maximas()
+            self.update_plot_view()
+            # print(f"Resampled with step: {step} nm")
+        
+        except ValueError:
+            messagebox.showerror("Error", "Invalid step size. Please enter a number.")
+        except Exception as e:
+            messagebox.showerror("Error", f"Interpolation failed: {e}")
 
-                if isinstance(rfile, (list, tuple)):
-                    for rf in rfile:
-                        rf.interpolation(step, folder_path)
-                else:
-                    rfile.interpolation(step, folder_path)
-                
-                self.clear_maximas()
-                self.update_plot_view()
-                print(f"Resampled with step: {step} nm")
-            
-            except ValueError:
-                messagebox.showerror("Error", "Invalid step size. Please enter a number.")
-            except Exception as e:
-                messagebox.showerror("Error", f"Interpolation failed: {e}")
+
+    def save_interpolation(self):
+        """
+        Function to save the interpolated spectra in csv file.
+        """
+        rfile = self.controller.shared_data["rfile"]
+        if not rfile:
+            messagebox.showwarning("No Data", "Please load a file first.")
+            return
+        
+        folder_path = filedialog.askdirectory(title="Select a folder")
+        if not folder_path:
+            messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
+            return
+        
+        if isinstance(rfile, (list, tuple)):
+            for rf in rfile:
+                message = rf.save_interpolated_to_csv(folder_path)
+                self.show_message(message)
+        else:
+            message = rfile.save_interpolated_to_csv(folder_path)
+            self.show_message(message)
+
+
+    def show_message(self, message):
+        """
+        Helper function for showing message box.
+        Input: message -- list with three elements [type of message, main information, description]
+        """
+        if message[0] == "i":
+            messagebox.showinfo(message[1], message[2])
+        elif message[0] == "e":
+            messagebox.showerror(message[1], message[2])
+        else:
+            messagebox.showwarning(message[1], message[2])
 
                 
     def _set_selection_mode(self, active: bool):
         """Enable/disable controls during interactive selection."""
         self.selection_active = bool(active)
         state = tk.DISABLED if active else tk.NORMAL
-        for btn_name in ("btn_find_maximas", "btn_export_maximas", "btn_export_plots", "btn_back_home", "btn_mode_density", "btn_resample_plot"):
+        for btn_name in ("btn_find_maximas", "btn_export_maximas", "btn_export_plots", "btn_back_home", "btn_mode_density", "btn_resample_plot", "btn_save_interpolated"):
             btn = getattr(self, btn_name, None)
             if btn is not None:
                 try:
@@ -632,7 +603,7 @@ class AnalysisPage(tk.Frame):
 
 
     def _set_density_plot_mode(self, active: bool):
-        """Enable/disable controls during interactive selection."""
+        """Enable/disable controls during displaying density plot."""
         self.display_density = bool(active)
         state = tk.DISABLED if active else tk.NORMAL
         for btn_name in ("btn_find_maximas", "btn_back_home", "btn_mode_density", "btn_resample_plot"):
@@ -645,14 +616,20 @@ class AnalysisPage(tk.Frame):
 
 
     def plot_mode_density(self):
+        """
+        Function to plot mode density.
+        """
         rfile = self.controller.shared_data["rfile"]
+        if not rfile:
+            messagebox.showerror("Error", "No data loaded. Nothing to export.")
+            return
         # Ensure peaks are available
         if isinstance(rfile, (list, tuple)):
-            if not any(hasattr(rf, "peak_wavelengths") for rf in rfile):
+            if any(getattr(rf, "peak_wavelengths", None) is None for rf in rfile):
                 messagebox.showwarning("No Peaks", "No peaks found in one or more files. Please find maximas first.")
                 return
         else:
-            if not hasattr(rfile, "peak_wavelengths"):
+            if getattr(rfile, "peak_wavelengths", None) is None:
                 messagebox.showwarning("No Peaks", "No peaks found. Please find maximas first.")
                 return
             
@@ -756,11 +733,18 @@ class AnalysisPage(tk.Frame):
     def check_mode_density_plotted(self) -> bool:
         # check if mode density data is available
         rfile = self.controller.shared_data["rfile"]
+        if not rfile:
+            messagebox.showwarning("No Data", "Please load a file first.")
+            return
         if isinstance(rfile, (list, tuple)):
             for rf in rfile:
-                if not hasattr(rf, "counts") or not hasattr(rf, "bin_centers"):
+                if getattr(rf, "counts", None) is None:
                     return False
             return True
+        else:
+             if getattr(rfile, "counts", None) is None:
+                return False
+             return True
 
     def export_mode_density(self):
         # wait until mode density is plotted
@@ -769,57 +753,30 @@ class AnalysisPage(tk.Frame):
             return
         # export directory
         rfile = self.controller.shared_data["rfile"]
+        if not rfile:
+            messagebox.showwarning("No Data", "Please load a file first.")
+            return
+        
         folder_path = filedialog.askdirectory(title="Select a folder")
-
         if not folder_path:
             messagebox.showinfo("Export cancelled", "No folder selected. Export cancelled.")
             return
         
-
         # export multiple mode density data
         if isinstance(rfile, (list, tuple)):
             for rf in rfile:
-                if not hasattr(rf, "bin_centers") or not hasattr(rf, "counts"):
+                if getattr(rf, "counts", None) is None:
                     messagebox.showwarning("No Mode Density Data", f"No mode density data found for {rf.file_name}. Please plot mode density first.")
                     return
-                filename = f"{rf.plain_file_name}_mode_density.csv"
-                export_path = os.path.join(folder_path, filename)
-                base, ext = os.path.splitext(filename)
-                i = 1
-                while os.path.exists(export_path):
-                    export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
-                    i += 1
-
-                if export_path:
-                    try:
-                        density_data = {
-                            'bin_center_wavelength': rf.bin_centers,
-                            'mode_density_counts': rf.counts
-                        }
-                        df_density = pd.DataFrame(density_data)
-                        df_density.to_csv(export_path, index=False)
-                        # write a small header block (title), then write the density table
-                        
-                        messagebox.showinfo("Success", f"Mode density exported to {export_path}")
-                    except Exception as e:
-                        messagebox.showerror("Error", f"Failed to export mode density:\n{e}")
+                message = rf.save_mode_density_to_csv(folder_path)
+                self.show_message(message)
         # export single mode density data
         else:
-            filename = f"{rfile.plain_file_name}_mode_density.csv"
-            export_path = os.path.join(folder_path, filename)
-            if export_path:
-                try:
-                    density_data = {
-                        'bin_center_wavelength': rfile.bin_centers,
-                        'mode_density_counts': rfile.counts
-                    }
-                    df_density = pd.DataFrame(density_data)
-                    df_density.to_csv(export_path, index=False)
-                    # write a small header block (title), then write the density table
-                    
-                    messagebox.showinfo("Success", f"Mode density exported to {export_path}")
-                except Exception as e:
-                    messagebox.showerror("Error", f"Failed to export mode density:\n{e}")
+            if getattr(rfile, "counts", None) is None:
+                messagebox.showwarning("No Mode Density Data", f"No mode density data found for {rfile.file_name}. Please plot mode density first.")
+                return
+            message = rfile.save_mode_density_to_csv(folder_path)
+            self.show_message(message)
             
         
     def _on_scroll(self, event):

@@ -18,6 +18,11 @@ class RFile():
         self.exposure_time = None
         self.is_log = False
         self.ext = ""
+        self.step = None
+        self.spectral_width = None
+        self.edges = None
+        self.counts = None
+        self.bin_centers = None
     
 
     def read_file(self):
@@ -119,7 +124,7 @@ class RFile():
         else:
             skip_rows = 0
 
-        print(f"Skipping {skip_rows} rows")
+        # print(f"Skipping {skip_rows} rows")
 
         # Try reading CSV/TXT with common separators
         separators = [{'sep': r'\s+'}, {'sep': '\t'}, {'sep': ','}, {'sep': ';'}]
@@ -169,34 +174,12 @@ class RFile():
 
         # Store processed data
         self.data_db = df
+        # Store the original data for interpolation
+        self.data_db_original = df.copy()
 
-        print(f"\nData from file: {self.file_name}")
-        print(self.data_db.head(10))
+        # print(f"\nData from file: {self.file_name}")
+        # print(self.data_db.head(10))
 
-    """
-    def plot_data(self):
-        # eventually add curve fitting
-        unit = "log Db" if self.is_log else "Db"
-
-        self.data_db.plot(x='wavelength', y='intensity', kind='scatter')
-        plt.title(f'Selected file: {self.file_name}')
-        plt.xlabel('Wavelength [nm]')
-        plt.ylabel(f'Indtensity [{unit}]')
-        plt.grid(True)
-
-        # If log scale is requested, use symmetric log to handle negative values
-        # linthresh sets the linear region around zero to avoid issues with log(0)
-        if self.is_log:
-            plt.yscale('symlog', linthresh=1e-2)
-
-        plt.show()
-
-
-    def log_scale(self):
-        # Enable logarithmic scale for plotting
-        self.is_log = True
-
-    """
 
     def plot_linear(self, ax=None, color=None, label=None, clear=True):
         self.is_log = False
@@ -229,6 +212,9 @@ class RFile():
         ax_plot.grid(True)
         if show_window:
             plt.show()
+        
+        # Set shared maximas and mode density variables to none
+        self.clear_maximas()
 
 
     def plot_logarithmic(self, ax=None, color=None, label=None, clear=True):
@@ -262,6 +248,26 @@ class RFile():
         if show_window:
             plt.show()
 
+        # Set shared maximas and mode density variables to none
+        self.clear_maximas()
+
+
+    def clear_maximas(self):
+        """
+        Helper function to clear found maximas and mode densities.
+        """
+        self.spectral_width = None   
+        self.peaks_indices = None
+        self.peak_wavelengths = None
+        self.peak_value = None
+        self.peak_values_linear = None
+        self.peak_values_log = None
+        self.peak_range_min = None
+        self.peak_range_max = None
+        self.bin_centers = None
+        self.edges = None
+        self.counts = None
+
     def __repr__(self):
         return (f"RFile(laser_name={self.laser_name}, "
                 f"current={self.current}, temperature={self.temperature}, "
@@ -288,12 +294,8 @@ class RFile():
 
         # Handle case with no peaks found
         if len(original_indices) < 1:
-            self.spectral_width = None   
-            self.peaks_indices = None
-            self.peak_wavelengths = None
-            self.peak_value = None
-            self.peak_values_linear = None
-            self.peak_values_log = None
+            # Set shared maximas and mode density variables to none
+            self.clear_maximas()    
             return None
         
         # Get corresponding wavelengths
@@ -312,25 +314,75 @@ class RFile():
 
     def compute_mode_density(self, wmin, wmax, step):
 
-            if not hasattr(self, 'peak_wavelengths'):
-                raise ValueError("Peaks not found. Call find_maximas() first.")
+        if not hasattr(self, 'peak_wavelengths'):
+            raise ValueError("Peaks not found. Call find_maximas() first.")
 
-            bins = np.arange(wmin, wmax + step, step)
-            counts, edges = np.histogram(self.peak_wavelengths, bins=bins)
-            self.counts = counts
-            bin_centers = (edges[:-1] + edges[1:]) / 2
-            self.bin_centers = bin_centers
+        bins = np.arange(wmin, wmax + step, step)
+        counts, edges = np.histogram(self.peak_wavelengths, bins=bins)
+        self.edges = edges
+        self.counts = counts
+        bin_centers = (edges[:-1] + edges[1:]) / 2
+        self.bin_centers = bin_centers
 
-            return bin_centers, counts
+        return bin_centers, counts
+    
+    def save_mode_density_to_csv(self, folder_path):
+        filename = f"{self.plain_file_name}_mode_density.csv"
+        export_path = os.path.join(folder_path, filename)
+        base, ext = os.path.splitext(filename)
+        i = 1
+        while os.path.exists(export_path):
+            export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
+            i += 1
+
+        if export_path:                
+            # write a small header block (title, blank line, information, blank line, step, blank line),
+            # then write the peaks table so spectral width appears on the 3rd row
+            try:
+                density_data = {
+                    'bin_left_bound_wavelength': self.edges[:-1],
+                    'bin_right_bound_wavelength': self.edges[1:],
+                    'bin_center_wavelength': self.bin_centers,
+                    'mode_density_counts': self.counts
+                }
+                df_density = pd.DataFrame(density_data)
+                df_density.to_csv(export_path, index=False)
+                sw_value = self.to_float_or_nan(self.spectral_width)
+                step_value = self.to_float_or_nan(self.step)
+
+                sw_str = "N/A" if np.isnan(sw_value) else f"{sw_value}"
+                step_str = "Original step" if np.isnan(step_value) else f"{step_value}"
+
+                # write a small header block (title, blank line, spectral width, blank line, step, blank line),
+                try:
+                    with open(export_path, 'w', newline='', encoding='utf-8') as f:
+                        f.write(f"# {self.plain_file_name}\n")
+                        f.write(f"# Spectral width: {sw_str}\n")
+                        f.write(f"# Interpolated step: {step_str}\n")
+                        f.write("\n")
+                        df_density.to_csv(f, index=False)
+                    return ["i", "Success", f"Mode density exported to {export_path}"]
+                except Exception as e:
+                    return ["e", "Error", f"Failed to export mode density:\n{e}"]
+            except Exception as e:
+                return ["e", "Error", f"Failed to export mode density:\n{e}"]
+        else:
+            return ["w", "No Path", "No export path defined."]
         
-    def interpolation(self, step =0.004, out_dir=None): 
-        #                                   directory to save the new file    
+        
+    def interpolation(self, step =0.004): 
+        """
+        Function for performing interpolation
+        Input: step -- new step for the interpolation
+        """  
         if not hasattr(self, 'data_db'):
             raise RuntimeError("No data loaded. Call read_file() first.")
-        df_copy = self.data_db.copy()
+        df_copy = self.data_db_original.copy()
         w = df_copy['wavelength'].values
         I_lin = df_copy['intensity_linear'].values
-        I_log = df_copy['intensity_logarithmic']
+        I_log = df_copy['intensity_logarithmic'].values
+
+        self.step = step
         #for files in the database the smallest jump is 0.004 nm, but they change
         w_new = np.arange(w.min(), w.max(), step)
 
@@ -352,36 +404,100 @@ class RFile():
             'intensity_logarithmic': I_log_new
         })
 
-        self.peak_wavelengths = None
-        self.peaks_indices = None
-        self.peak_values_linear = None 
-        self.peak_values_log = None
-        self.spectral_width = None
+        self.clear_maximas()
 
-        print(f"Interpolation complete. New data points: {len(self.data_db)}")
+        # print(f"Interpolation complete. New data points: {len(self.data_db)}")
 
-        self.data_interp = pd.DataFrame({
-             'wavelength': w_new,
-             'intensity': intensity_new
-        })
-    
-        base_dir = out_dir if out_dir else os.path.dirname(self.file_path)
-        base_name = os.path.splitext(self.file_name)[0]
-        out_name = f"{base_name}_int.txt"
-        out_path = os.path.join(base_dir, out_name)
 
-        with open(out_path, 'w') as f:
-            if self.file_name[0] == 'N':
-                f.write("Interpolated spectrum\n")
-            
-            self.data_interp.to_csv(
-                f,
-                sep='\t',
-                index=False,
-                header=False,
-                float_format="%.6e"
-            )
-        print(f"Interpolated file written to:\n{out_path}")
+    def save_interpolated_to_csv(self, folder_path = None):
+
+        filename = f"{self.plain_file_name}_int.csv"
+        export_path = os.path.join(folder_path, filename)
+        base, ext = os.path.splitext(filename)
+        i = 1
+        while os.path.exists(export_path):
+            export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
+            i += 1
+
+        df_copy = self.data_db.drop(columns=["intensity"])
+
+        if export_path:                
+            # write a small header block (title, blank line, information, blank line, step, blank line),
+            # then write the peaks table so spectral width appears on the 3rd row
+            try:
+                step_value = self.to_float_or_nan(self.step)
+                step_str = "Original step" if np.isnan(step_value) else f"{step_value}"
+                # write header: first line is plain file name, third line contains spectral width
+                with open(export_path, 'w', newline='', encoding='utf-8') as f:
+                    f.write(f"# {self.plain_file_name}\n")
+                    f.write("# Interpolated spectrum\n")
+                    f.write(f"# Interpolated step: {step_str}\n")
+                    f.write("\n")
+                    df_copy.to_csv(
+                        f,
+                        index=False,
+                        float_format="%.6e"
+                    )
+                return ["i", "Success", f"Interpolated data exported to {export_path}"]
+            except Exception as e:
+                return ["e", "Error", f"Failed to export interpolated data:\n{e}"]
+        else:
+            return ["w", "No Path", "No export path defined."]
+
+
+    def to_float_or_nan(self, value):
+        try:
+            return float(value)
+        except Exception:
+            return float('nan')
+
+
+    def save_peaks_to_csv(self, folder_path):
+        """
+        Saves maximas to csv file
+        Input: folder_path -- output directory
+        Returns: Message to be displayed
+        """
+        if self.peak_wavelengths is not None:
+            # build a safe path and if the file exists, add a numeric suffix
+            filename = f"{self.plain_file_name}_peaks.csv"
+            export_path = os.path.join(folder_path, filename)
+            base, ext = os.path.splitext(filename)
+            i = 1
+            while os.path.exists(export_path):
+                export_path = os.path.join(folder_path, f"{base}_{i}{ext}")
+                i += 1
+
+            if export_path:
+                try:
+                    peak_data = {
+                        'wavelength': self.peak_wavelengths,
+                        'intensity_linear': self.peak_values_linear,
+                        'intensity_logarithmic': self.peak_values_log
+                    }
+                    df_peaks = pd.DataFrame(peak_data)
+
+                    sw_value = self.to_float_or_nan(self.spectral_width)
+                    step_value = self.to_float_or_nan(self.step)
+
+                    sw_str = "N/A" if np.isnan(sw_value) else f"{sw_value}"
+                    step_str = "Original step" if np.isnan(step_value) else f"{step_value}"
+
+                    # write a small header block (title, blank line, spectral width, blank line, step, blank line),
+                    try:
+                        with open(export_path, 'w', newline='', encoding='utf-8') as f:
+                            f.write(f"# {self.plain_file_name}\n")
+                            f.write(f"# Spectral width: {sw_str}\n")
+                            f.write(f"# Interpolated step: {step_str}\n")
+                            f.write("\n")
+                            df_peaks.to_csv(f, index=False)
+                        return ["i", "Success", f"Peaks exported to {export_path}"]
+                    except Exception as e:
+                        return ["e", "Error", f"Failed to export peaks:\n{e}"]
+                except Exception as e:
+                    return ["e", "Error", f"Failed to export peaks:\n{e}"]
+        else:
+            return ["w", "No Peaks", "No peaks found to export. Please find maximas first."]
 
 
 if __name__ == "__main__":
