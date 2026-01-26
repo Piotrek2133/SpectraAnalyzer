@@ -535,10 +535,3 @@ class RFile():
         else:
             return ["w", "No Peaks", "No peaks found to export. Please find maximas first."]
 
-
-if __name__ == "__main__":
-    file_path = r"C:\Users\matri\OneDrive\Pulpit\Marta\Studia\Programming\DATA\BEC\SPEC_CURR_J1_HC_A32_UC10__20.0C_1.1"
-    rf = RFile(file_path)
-    rf.read_file()          # read and parse file + filename metadata
-    print(rf.plain_file_name)
-    rf.interpolation()

@@ -1,2 +1,7 @@
 # Ignore Python cache directories
+build/
+dist/
 __pycache__/
+*.pyc
+*.spec
+build-venv/
