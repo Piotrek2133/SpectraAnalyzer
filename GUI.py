@@ -361,17 +361,13 @@ class AnalysisPage(tk.Frame):
                     key = getattr(rf, 'file_name', None) or getattr(rf, 'plain_file_name', None)
                     h = handle_map.get(key)
                     sw = getattr(rf, 'spectral_width', None)
-                    if sw is None or (isinstance(sw, float) and np.isnan(sw)):
-                        sw_num = 'N/A'
-                    else:
-                        try:
-                            sw_num = f"{float(sw):.6g}"
-                        except Exception:
-                            sw_num = str(sw)
+                    sw_num = self.get_num(sw)
+                    num = getattr(rf, 'm_num', None)
+                    count_num = self.get_num(num)
                     if h is not None:
                         new_handles.append(h)
                         # two-line legend label: first line = title, second line = numeric spectral width
-                        new_labels.append(f"{key}\n Spectral width: {sw_num}")
+                        new_labels.append(f"{key}\n Spectral width: {sw_num}\n Count: {count_num}")
                 if new_handles:
                     self.ax.legend(new_handles, new_labels)
                 # when multiple files are plotted, use a short, clear title
@@ -379,9 +375,11 @@ class AnalysisPage(tk.Frame):
             else:
                 rfile.find_maximas(wmin=wmin, wmax=wmax, threshold=threshold)
                 p_w = getattr(rfile, "peak_wavelengths", None)
+                num = getattr(rfile, 'm_num', None)
+                count_num = self.get_num(num)
                 if p_w is not None and len(p_w) > 0:
                     self.peak_scatter = self.ax.scatter(rfile.peak_wavelengths, rfile.peak_values_log if self.controller.shared_data["is_log_scale"] else rfile.peak_values_linear,
-                                                         color='black', marker='x', s=100, label='Maximas')
+                                                         color='black', marker='x', s=100, label=f"Maximas\nCount: {count_num}")
                     self.ax.legend()
                 # show spectral width in the axes title for single file
                 sw = getattr(rfile, 'spectral_width', None)
@@ -394,6 +392,21 @@ class AnalysisPage(tk.Frame):
         finally:
             # always re-enable controls
             self._set_selection_mode(False)
+
+    def get_num(self, num):
+        """
+        Helper function for veryfying the number
+        
+        :param num: number
+        """
+        if num is None or (isinstance(num, float) and np.isnan(num)):
+            num_num = 'N/A'
+        else:
+            try:
+                num_num = f"{float(num):.6g}"
+            except Exception:
+                num_num = str(num)
+        return num_num
 
     def peak_scatter_is_empty(self) -> bool:
         """

@@ -278,6 +278,7 @@ class RFile():
         self.bin_centers = None
         self.edges = None
         self.counts = None
+        self.m_num = None
 
     def __repr__(self):
         """
@@ -329,7 +330,7 @@ class RFile():
         self.peak_value = self.data_db['intensity'].values[original_indices]
         self.peak_values_linear = self.data_db['intensity_linear'].iloc[self.peaks_indices].values
         self.peak_values_log = self.data_db['intensity_logarithmic'].iloc[self.peaks_indices].values
-
+        self.m_num = len(original_indices)
         self.peak_range_min = wmin
         self.peak_range_max = wmax
 
